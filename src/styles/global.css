@@ -128,41 +128,42 @@ ul, ol {
 }
 
 .btn-primary {
-  background-color: var(--bg-dark);
+  background-color: var(--color-primary);
   color: var(--text-on-dark);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--accent-primary);
-  box-shadow: var(--shadow-purple);
+  background-color: var(--color-secondary);
+  box-shadow: var(--shadow-brand);
   transform: translateY(-1px);
 }
 
 .btn-accent {
-  background-color: var(--accent-primary);
-  color: var(--text-on-dark);
+  background-color: var(--color-accent);
+  color: var(--color-primary);
+  font-weight: 700;
 }
 
 .btn-accent:hover:not(:disabled) {
-  background-color: var(--accent-hover);
-  box-shadow: var(--shadow-purple);
+  background-color: #b38937;
+  box-shadow: var(--shadow-sm);
   transform: translateY(-1px);
 }
 
 .btn-outline {
-  background-color: var(--bg-page);
+  background-color: var(--bg-surface);
   color: var(--text-primary);
-  border-color: var(--border-medium);
+  border-color: var(--border-color);
 }
 
 .btn-outline:hover:not(:disabled) {
-  border-color: var(--text-primary);
-  background-color: var(--bg-subtle);
+  border-color: var(--color-primary);
+  background-color: var(--bg-secondary);
 }
 
 .btn-soft {
   background-color: var(--accent-soft);
-  color: var(--accent-primary);
+  color: var(--color-primary);
 }
 
 .btn-soft:hover:not(:disabled) {
@@ -175,7 +176,7 @@ ul, ol {
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background-color: var(--bg-subtle);
+  background-color: var(--bg-secondary);
   color: var(--text-primary);
 }
 
@@ -202,7 +203,14 @@ ul, ol {
 
 .badge-purple {
   background-color: var(--accent-soft);
-  color: var(--accent-primary);
+  color: var(--color-primary);
+  border: 1px solid rgba(18, 63, 54, 0.14);
+}
+
+.badge-accent {
+  background-color: var(--gold-soft);
+  color: var(--color-primary);
+  border: 1px solid rgba(196, 154, 69, 0.4);
 }
 
 .badge-dark {
@@ -243,9 +251,9 @@ ul, ol {
 .form-textarea {
   width: 100%;
   padding: 11px 14px;
-  border: 1px solid var(--border-medium);
+  border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
-  background-color: var(--bg-page);
+  background-color: var(--bg-surface);
   color: var(--text-primary);
   font-size: 0.925rem;
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
@@ -255,8 +263,8 @@ ul, ol {
 .form-select:focus,
 .form-textarea:focus {
   outline: none;
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.12);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(18, 63, 54, 0.14);
 }
 
 .form-input.is-error {
@@ -309,7 +317,7 @@ ul, ol {
 }
 
 .skeleton {
-  background: linear-gradient(90deg, #f2f1f6 25%, #e8e6f0 50%, #f2f1f6 75%);
+  background: linear-gradient(90deg, #F7F5F0 25%, #E8DCC4 50%, #F7F5F0 75%);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
   border-radius: var(--radius-sm);
@@ -319,8 +327,8 @@ ul, ol {
 .empty-state {
   text-align: center;
   padding: 64px 24px;
-  background-color: var(--bg-subtle);
-  border: 1px dashed var(--border-medium);
+  background-color: var(--bg-surface);
+  border: 1px dashed var(--border-color);
   border-radius: var(--radius-lg);
 }
 

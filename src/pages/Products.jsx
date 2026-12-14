@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
-import { products } from '../data/products';
+import { Link, useSearchParams } from 'react-router-dom';
+import { RefreshCw, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
+import { useCatalog } from '../context/CatalogContext';
 import { categories } from '../data/categories';
+import {
+  getProductTitle,
+  getSellingPrice,
+  resolveDepartmentFilter
+} from '../utils/productHelpers';
 import ProductCard from '../components/ProductCard';
 import QuickViewModal from '../components/QuickViewModal';
 import SkeletonCard from '../components/SkeletonCard';
@@ -10,54 +15,99 @@ import Breadcrumbs from '../components/Breadcrumbs';
 
 const PAGE_SIZE = 12;
 
-export default function Products() {
+export default function Products({
+  forcedCategory = null,
+  forcedSearchQuery = null,
+  customBreadcrumbs = null
+}) {
+  const { products, loading, fromFallback, error, reloadCatalog, addSearchHistory } =
+    useCatalog();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const initialCategory = searchParams.get('category') || 'All';
-  const initialBrand = searchParams.get('brand') || 'All';
-  const initialSort = searchParams.get('sort') || 'popularity';
-  const searchQuery = searchParams.get('search') || '';
+  const rawCategoryParam = forcedCategory || searchParams.get('category') || 'All';
+  const resolved = useMemo(
+    () => resolveDepartmentFilter(rawCategoryParam, categories),
+    [rawCategoryParam]
+  );
 
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
+  const initialSubcategory = searchParams.get('subcategory') || resolved.subcategory || 'All';
+  const initialBrand = searchParams.get('brand') || 'All';
+  const initialSort = searchParams.get('sort') || 'recommended';
+  const searchQuery =
+    forcedSearchQuery !== null ? forcedSearchQuery : searchParams.get('search') || '';
+
+  const catalogMaxPrice = useMemo(() => {
+    const highest = products.reduce((max, p) => Math.max(max, getSellingPrice(p)), 0);
+    return Math.max(3500, Math.ceil(highest / 500) * 500);
+  }, [products]);
+
+  const [selectedCategory, setSelectedCategory] = useState(resolved.department);
+  const [selectedSubcategory, setSelectedSubcategory] = useState(initialSubcategory);
   const [selectedBrand, setSelectedBrand] = useState(initialBrand);
-  const [maxPrice, setMaxPrice] = useState(2500);
+  const [minPrice, setMinPrice] = useState(0);
+  const [maxPrice, setMaxPrice] = useState(catalogMaxPrice);
   const [minRating, setMinRating] = useState(0);
   const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState(initialSort);
   const [currentPage, setCurrentPage] = useState(1);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setSelectedCategory(searchParams.get('category') || 'All');
+    setMaxPrice((prev) => (prev <= 3500 || prev >= catalogMaxPrice - 500 ? catalogMaxPrice : prev));
+  }, [catalogMaxPrice]);
+
+  useEffect(() => {
+    setSelectedCategory(resolved.department);
+    setSelectedSubcategory(searchParams.get('subcategory') || resolved.subcategory || 'All');
     setSelectedBrand(searchParams.get('brand') || 'All');
-    setSortBy(searchParams.get('sort') || 'popularity');
+    setSortBy(searchParams.get('sort') || 'recommended');
     setCurrentPage(1);
-  }, [searchParams]);
+  }, [resolved.department, resolved.subcategory, searchParams]);
 
   useEffect(() => {
-    setLoading(true);
-    const timer = setTimeout(() => setLoading(false), 220);
-    return () => clearTimeout(timer);
-  }, [selectedCategory, selectedBrand, maxPrice, minRating, inStockOnly, sortBy, searchQuery]);
+    if (searchQuery.trim()) {
+      addSearchHistory(searchQuery.trim());
+    }
+  }, [searchQuery, addSearchHistory]);
+
+  const activeDepartmentObj = useMemo(
+    () => categories.find((c) => c.name === selectedCategory) || null,
+    [selectedCategory]
+  );
+
+  const availableSubcategories = useMemo(() => {
+    if (activeDepartmentObj) {
+      return activeDepartmentObj.subcategories;
+    }
+    return [];
+  }, [activeDepartmentObj]);
 
   const allBrands = useMemo(() => {
-    const set = new Set(products.map((p) => p.brand));
+    const scope =
+      selectedCategory === 'All'
+        ? products
+        : products.filter((p) => p.category === selectedCategory);
+    const set = new Set(scope.map((p) => p.brand).filter(Boolean));
     return ['All', ...Array.from(set).sort()];
-  }, []);
+  }, [products, selectedCategory]);
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
     const list = products.filter((p) => {
+      const price = getSellingPrice(p);
       if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
+      if (selectedSubcategory !== 'All' && p.subcategory !== selectedSubcategory) return false;
       if (selectedBrand !== 'All' && p.brand !== selectedBrand) return false;
-      if (p.price > maxPrice) return false;
+      if (price < minPrice) return false;
+      if (price > maxPrice) return false;
       if (p.rating < minRating) return false;
-      if (inStockOnly && p.stock <= 0) return false;
+      if (inStockOnly && (Number(p.stock) || 0) <= 0) return false;
       if (q) {
-        const hay = `${p.name} ${p.brand} ${p.category} ${p.description}`.toLowerCase();
+        const hay = `${getProductTitle(p)} ${p.brand} ${p.category} ${p.subcategory || ''} ${
+          p.description
+        } ${(p.tags || []).join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -66,53 +116,124 @@ export default function Products() {
     const sorted = [...list];
     switch (sortBy) {
       case 'price-asc':
-        sorted.sort((a, b) => a.price - b.price);
+        sorted.sort((a, b) => getSellingPrice(a) - getSellingPrice(b));
         break;
       case 'price-desc':
-        sorted.sort((a, b) => b.price - a.price);
+        sorted.sort((a, b) => getSellingPrice(b) - getSellingPrice(a));
         break;
       case 'newest':
-        sorted.sort((a, b) => b.createdAt - a.createdAt);
+        sorted.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
         break;
       case 'top-rated':
-        sorted.sort((a, b) => b.rating - a.rating);
+        sorted.sort((a, b) => (b.rating || 0) - (a.rating || 0));
         break;
       case 'popularity':
+        sorted.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+        break;
+      case 'recommended':
       default:
-        sorted.sort((a, b) => b.popularity - a.popularity);
+        sorted.sort((a, b) => {
+          const scoreA = (a.isFeatured ? 30 : 0) + (a.isBestSeller ? 15 : 0) + (a.popularity || 0);
+          const scoreB = (b.isFeatured ? 30 : 0) + (b.isBestSeller ? 15 : 0) + (b.popularity || 0);
+          return scoreB - scoreA;
+        });
         break;
     }
 
     return sorted;
-  }, [selectedCategory, selectedBrand, maxPrice, minRating, inStockOnly, sortBy, searchQuery]);
+  }, [
+    products,
+    selectedCategory,
+    selectedSubcategory,
+    selectedBrand,
+    minPrice,
+    maxPrice,
+    minRating,
+    inStockOnly,
+    sortBy,
+    searchQuery
+  ]);
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (!forcedCategory && selectedCategory !== 'All') count++;
+    if (selectedSubcategory !== 'All') count++;
+    if (selectedBrand !== 'All') count++;
+    if (minPrice > 0) count++;
+    if (maxPrice < catalogMaxPrice) count++;
+    if (minRating > 0) count++;
+    if (inStockOnly) count++;
+    return count;
+  }, [
+    forcedCategory,
+    selectedCategory,
+    selectedSubcategory,
+    selectedBrand,
+    minPrice,
+    maxPrice,
+    catalogMaxPrice,
+    minRating,
+    inStockOnly
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
   const paginatedProducts = filteredProducts.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
   );
 
+  const visiblePages = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages = new Set([1, totalPages, safePage, safePage - 1, safePage + 1]);
+    return Array.from(pages)
+      .filter((p) => p >= 1 && p <= totalPages)
+      .sort((a, b) => a - b);
+  }, [totalPages, safePage]);
+
   const resetAllFilters = () => {
-    setSelectedCategory('All');
+    if (!forcedCategory) setSelectedCategory('All');
+    setSelectedSubcategory('All');
     setSelectedBrand('All');
-    setMaxPrice(2500);
+    setMinPrice(0);
+    setMaxPrice(catalogMaxPrice);
     setMinRating(0);
     setInStockOnly(false);
-    setSortBy('popularity');
+    setSortBy('recommended');
     setCurrentPage(1);
-    setSearchParams({});
+    if (!forcedCategory && !forcedSearchQuery) {
+      setSearchParams({});
+    } else if (forcedSearchQuery) {
+      setSearchParams({ q: forcedSearchQuery });
+    } else {
+      setSearchParams({});
+    }
   };
+
+  const breadcrumbs =
+    customBreadcrumbs ||
+    [
+      { label: 'Products', to: '/products' },
+      ...(selectedCategory !== 'All' ? [{ label: selectedCategory }] : [])
+    ];
 
   return (
     <div className="container section-sm page-enter">
-      <Breadcrumbs
-        items={[
-          { label: 'Products', to: '/products' },
-          ...(selectedCategory !== 'All' ? [{ label: selectedCategory }] : [])
-        ]}
-      />
+      <Breadcrumbs items={breadcrumbs} />
 
-      <div style={{ marginBottom: 24 }}>
+      {fromFallback && error && (
+        <div className="api-notice-banner" style={{ marginBottom: 18 }}>
+          <span>{error}</span>
+          <button type="button" className="btn btn-outline btn-sm" onClick={reloadCatalog}>
+            <RefreshCw size={14} />
+            <span>Retry Sync</span>
+          </button>
+        </div>
+      )}
+
+      <div style={{ marginBottom: 20 }}>
         <h1 className="section-title">
           {searchQuery
             ? `Search Results for "${searchQuery}"`
@@ -121,14 +242,50 @@ export default function Products() {
             : 'All Products'}
         </h1>
         <p className="section-subtitle">
-          Showing {filteredProducts.length} curated item{filteredProducts.length === 1 ? '' : 's'}
+          {activeDepartmentObj?.tagline
+            ? `${activeDepartmentObj.tagline} · `
+            : ''}
+          Showing <strong>{filteredProducts.length}</strong> matching product
+          {filteredProducts.length === 1 ? '' : 's'}
+          {activeFilterCount > 0 ? ` (${activeFilterCount} active filter${activeFilterCount > 1 ? 's' : ''})` : ''}
         </p>
       </div>
+
+      {/* Subcategory Pill Navigation */}
+      {availableSubcategories.length > 0 && (
+        <div className="subcategory-pills" role="navigation" aria-label="Subcategories">
+          <button
+            type="button"
+            className={`subcategory-pill ${selectedSubcategory === 'All' ? 'is-active' : ''}`}
+            onClick={() => {
+              setSelectedSubcategory('All');
+              setCurrentPage(1);
+            }}
+          >
+            All {selectedCategory}
+          </button>
+          {availableSubcategories.map((sub) => (
+            <button
+              key={sub}
+              type="button"
+              className={`subcategory-pill ${selectedSubcategory === sub ? 'is-active' : ''}`}
+              onClick={() => {
+                setSelectedSubcategory(sub);
+                setCurrentPage(1);
+              }}
+            >
+              {sub}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="catalog-layout">
         <aside className={`filters-sidebar ${mobileFiltersOpen ? 'is-open' : ''}`}>
           <div className="filter-header">
-            <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>Filters</h2>
+            <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>
+              Filters {activeFilterCount > 0 ? `(${activeFilterCount})` : ''}
+            </h2>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
@@ -136,59 +293,111 @@ export default function Products() {
               style={{ padding: '4px 8px' }}
             >
               <RotateCcw size={13} />
-              <span>Reset</span>
+              <span>Clear All</span>
             </button>
           </div>
 
-          <div className="filter-group">
-            <div className="filter-group-title">Category</div>
-            <div className="filter-options">
-              {['All', ...categories.map((c) => c.slug)].map((cat) => (
-                <label key={cat} className="filter-check-label">
-                  <input
-                    type="radio"
-                    name="category"
-                    checked={selectedCategory === cat}
-                    onChange={() => {
-                      setSelectedCategory(cat);
-                      setCurrentPage(1);
-                    }}
-                  />
-                  <span>{cat}</span>
-                </label>
-              ))}
+          {!forcedCategory && (
+            <div className="filter-group">
+              <div className="filter-group-title">Department</div>
+              <div className="filter-options">
+                {['All', ...categories.map((c) => c.name)].map((cat) => (
+                  <label key={cat} className="filter-check-label">
+                    <input
+                      type="radio"
+                      name="category"
+                      checked={selectedCategory === cat}
+                      onChange={() => {
+                        setSelectedCategory(cat);
+                        setSelectedSubcategory('All');
+                        setSelectedBrand('All');
+                        setCurrentPage(1);
+                      }}
+                    />
+                    <span>{cat}</span>
+                  </label>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
+
+          {availableSubcategories.length > 0 && (
+            <div className="filter-group">
+              <div className="filter-group-title">Subcategory</div>
+              <select
+                className="form-select"
+                value={selectedSubcategory}
+                onChange={(e) => {
+                  setSelectedSubcategory(e.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Filter by subcategory"
+              >
+                <option value="All">All Subcategories</option>
+                {availableSubcategories.map((sub) => (
+                  <option key={sub} value={sub}>
+                    {sub}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div className="filter-group">
-            <div className="filter-group-title">
-              Max Price: <span style={{ color: 'var(--accent-primary)' }}>${maxPrice}</span>
+            <div className="filter-group-title">Price Range ($)</div>
+            <div className="price-range-inputs">
+              <div>
+                <label className="price-range-label" htmlFor="min-price-input">
+                  Min
+                </label>
+                <input
+                  id="min-price-input"
+                  type="number"
+                  min="0"
+                  max={maxPrice}
+                  className="form-input price-mini-input"
+                  value={minPrice}
+                  onChange={(e) => {
+                    const val = Math.max(0, Number(e.target.value) || 0);
+                    setMinPrice(Math.min(val, maxPrice));
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
+              <div>
+                <label className="price-range-label" htmlFor="max-price-input">
+                  Max
+                </label>
+                <input
+                  id="max-price-input"
+                  type="number"
+                  min={minPrice}
+                  max={catalogMaxPrice}
+                  className="form-input price-mini-input"
+                  value={maxPrice}
+                  onChange={(e) => {
+                    const val = Math.max(minPrice, Number(e.target.value) || 0);
+                    setMaxPrice(val);
+                    setCurrentPage(1);
+                  }}
+                />
+              </div>
             </div>
             <input
               type="range"
-              min="20"
-              max="2500"
-              step="20"
-              value={maxPrice}
+              min="0"
+              max={catalogMaxPrice}
+              step="50"
+              value={Math.min(catalogMaxPrice, maxPrice)}
               onChange={(e) => {
-                setMaxPrice(Number(e.target.value));
+                const nextMax = Number(e.target.value);
+                setMaxPrice(nextMax);
+                if (minPrice > nextMax) setMinPrice(0);
                 setCurrentPage(1);
               }}
-              style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
-              aria-label="Maximum price"
+              style={{ width: '100%', accentColor: 'var(--accent-primary)', marginTop: 10 }}
+              aria-label="Maximum price slider"
             />
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                fontSize: '0.75rem',
-                color: 'var(--text-muted)',
-                marginTop: 4
-              }}
-            >
-              <span>$20</span>
-              <span>$2,500</span>
-            </div>
           </div>
 
           <div className="filter-group">
@@ -211,12 +420,13 @@ export default function Products() {
           </div>
 
           <div className="filter-group">
-            <div className="filter-group-title">Minimum Rating</div>
+            <div className="filter-group-title">Customer Rating</div>
             <div className="filter-options">
               {[
                 { label: 'All Ratings', value: 0 },
                 { label: '4.5★ & above', value: 4.5 },
-                { label: '4.0★ & above', value: 4.0 }
+                { label: '4.0★ & above', value: 4.0 },
+                { label: '3.5★ & above', value: 3.5 }
               ].map((opt) => (
                 <label key={opt.value} className="filter-check-label">
                   <input
@@ -259,10 +469,13 @@ export default function Products() {
                 onClick={() => setMobileFiltersOpen((v) => !v)}
               >
                 <SlidersHorizontal size={15} />
-                <span>{mobileFiltersOpen ? 'Hide Filters' : 'Filters'}</span>
+                <span>
+                  {mobileFiltersOpen ? 'Hide Filters' : 'Filters'}
+                  {activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+                </span>
               </button>
 
-              {searchQuery && (
+              {searchQuery && !forcedSearchQuery && (
                 <button
                   type="button"
                   className="badge badge-purple"
@@ -275,6 +488,17 @@ export default function Products() {
                 >
                   <span>Search: {searchQuery}</span>
                   <X size={13} />
+                </button>
+              )}
+
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={resetAllFilters}
+                >
+                  <RotateCcw size={13} />
+                  <span>Clear All Filters</span>
                 </button>
               )}
             </div>
@@ -293,16 +517,17 @@ export default function Products() {
                   setCurrentPage(1);
                 }}
               >
-                <option value="popularity">Popularity</option>
+                <option value="recommended">Recommended</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
+                <option value="top-rated">Highest Rated</option>
                 <option value="newest">Newest First</option>
-                <option value="top-rated">Top Rated</option>
+                <option value="popularity">Popularity</option>
               </select>
             </div>
           </div>
 
-          {loading ? (
+          {loading && products.length === 0 ? (
             <div className="products-grid">
               {Array.from({ length: 8 }).map((_, i) => (
                 <SkeletonCard key={i} />
@@ -310,14 +535,20 @@ export default function Products() {
             </div>
           ) : paginatedProducts.length === 0 ? (
             <div className="empty-state">
-              <h3>No products match your filters</h3>
+              <h3>No matching products found</h3>
               <p>
-                Try widening your price range, clearing the search term, or resetting your active
-                filters.
+                {searchQuery
+                  ? `We couldn't find any items matching "${searchQuery}" with your active filters.`
+                  : 'Try adjusting your price range, clearing subcategory filters, or resetting all filters.'}
               </p>
-              <button type="button" className="btn btn-primary" onClick={resetAllFilters}>
-                Reset All Filters
-              </button>
+              <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-primary" onClick={resetAllFilters}>
+                  Clear All Filters
+                </button>
+                <Link to="/products" className="btn btn-outline">
+                  Browse All Departments
+                </Link>
+              </div>
             </div>
           ) : (
             <>
@@ -336,38 +567,41 @@ export default function Products() {
                   <button
                     type="button"
                     className="page-btn"
-                    disabled={currentPage === 1}
+                    disabled={safePage === 1}
                     onClick={() => {
-                      setCurrentPage((p) => p - 1);
+                      setCurrentPage(safePage - 1);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >
                     Previous
                   </button>
 
-                  {Array.from({ length: totalPages }).map((_, idx) => {
-                    const page = idx + 1;
+                  {visiblePages.map((page, index) => {
+                    const prev = visiblePages[index - 1];
+                    const showEllipsis = prev && page - prev > 1;
                     return (
-                      <button
-                        key={page}
-                        type="button"
-                        className={`page-btn ${currentPage === page ? 'is-active' : ''}`}
-                        onClick={() => {
-                          setCurrentPage(page);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                      >
-                        {page}
-                      </button>
+                      <span key={page} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        {showEllipsis && <span className="page-ellipsis">…</span>}
+                        <button
+                          type="button"
+                          className={`page-btn ${safePage === page ? 'is-active' : ''}`}
+                          onClick={() => {
+                            setCurrentPage(page);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                        >
+                          {page}
+                        </button>
+                      </span>
                     );
                   })}
 
                   <button
                     type="button"
                     className="page-btn"
-                    disabled={currentPage === totalPages}
+                    disabled={safePage === totalPages}
                     onClick={() => {
-                      setCurrentPage((p) => p + 1);
+                      setCurrentPage(safePage + 1);
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >

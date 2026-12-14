@@ -10,8 +10,8 @@ export default function RatingStars({ rating = 4.5, count = null, size = 14 }) {
           <Star
             key={star}
             size={size}
-            fill={star <= rounded ? '#f59e0b' : 'transparent'}
-            color={star <= rounded ? '#f59e0b' : '#d1d5db'}
+            fill={star <= rounded ? '#C49A45' : 'transparent'}
+            color={star <= rounded ? '#C49A45' : '#D9D9D9'}
           />
         ))}
       </span>

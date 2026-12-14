@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Facebook, Instagram, Twitter, Youtube } from 'lucide-react';
+import { categories } from '../data/categories';
 import nexoraLogo from '../assets/nexora-logo.png';
 
 export default function Footer() {
@@ -10,11 +11,12 @@ export default function Footer() {
           <div>
             <Link to="/" className="brand-logo" style={{ color: '#fff' }}>
               <img src={nexoraLogo} alt="Nexora Store" className="brand-logo-img" />
-              <span>Nexora Store</span>
+              <span>Nexora</span>
             </Link>
             <p className="footer-brand-desc">
-              A modern curated marketplace blending flagship tech, contemporary apparel,
-              luxury accessories, and home design into one seamless shopping experience.
+              <strong>Discover More. Shop Better.</strong> A curated multi-category shopping
+              destination bringing together flagship electronics, fashion, footwear, smart
+              appliances, wellness, and modern home essentials.
             </p>
             <div className="footer-socials">
               <a
@@ -57,44 +59,61 @@ export default function Footer() {
           </div>
 
           <div>
-            <h3 className="footer-heading">Shop Categories</h3>
+            <h3 className="footer-heading">Departments</h3>
             <ul className="footer-links">
-              <li><Link to="/products?category=Electronics">Electronics</Link></li>
-              <li><Link to="/products?category=Fashion">Fashion</Link></li>
-              <li><Link to="/products?category=Men's%20Clothing">Men&apos;s Clothing</Link></li>
-              <li><Link to="/products?category=Women's%20Clothing">Women&apos;s Clothing</Link></li>
-              <li><Link to="/products?category=Shoes">Shoes</Link></li>
-              <li><Link to="/products?category=Accessories">Accessories</Link></li>
+              {categories.slice(0, 4).map((dept) => (
+                <li key={dept.id}>
+                  <Link to={`/category/${dept.slug}`}>{dept.name}</Link>
+                </li>
+              ))}
             </ul>
           </div>
 
           <div>
-            <h3 className="footer-heading">More &amp; Trending</h3>
+            <h3 className="footer-heading">More Departments</h3>
             <ul className="footer-links">
-              <li><Link to="/products?category=Home%20%26%20Living">Home &amp; Living</Link></li>
-              <li><Link to="/products?category=Beauty%20Products">Beauty Products</Link></li>
-              <li><Link to="/products?sort=newest">New Arrivals</Link></li>
-              <li><Link to="/products?sort=top-rated">Top Rated</Link></li>
-              <li><Link to="/products?sort=popularity">Best Sellers</Link></li>
+              {categories.slice(4).map((dept) => (
+                <li key={dept.id}>
+                  <Link to={`/category/${dept.slug}`}>{dept.name}</Link>
+                </li>
+              ))}
+              <li>
+                <Link to="/products?sort=newest">New Arrivals</Link>
+              </li>
+              <li>
+                <Link to="/products?sort=top-rated">Top Rated</Link>
+              </li>
             </ul>
           </div>
 
           <div>
             <h3 className="footer-heading">Account &amp; Orders</h3>
             <ul className="footer-links">
-              <li><Link to="/profile">My Profile</Link></li>
-              <li><Link to="/orders">Order History</Link></li>
-              <li><Link to="/wishlist">Saved Wishlist</Link></li>
-              <li><Link to="/cart">Shopping Cart</Link></li>
-              <li><Link to="/checkout">Checkout</Link></li>
-              <li><Link to="/login">Demo Sign In</Link></li>
+              <li>
+                <Link to="/profile">My Profile</Link>
+              </li>
+              <li>
+                <Link to="/orders">Order History</Link>
+              </li>
+              <li>
+                <Link to="/wishlist">Saved Wishlist</Link>
+              </li>
+              <li>
+                <Link to="/cart">Shopping Cart</Link>
+              </li>
+              <li>
+                <Link to="/checkout">Checkout</Link>
+              </li>
+              <li>
+                <Link to="/login">Sign In</Link>
+              </li>
             </ul>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <span>&copy; {new Date().getFullYear()} Nexora Store. All rights reserved.</span>
-          <span>Demo storefront · Client-side cart, wishlist &amp; demo authentication</span>
+          <span>&copy; {new Date().getFullYear()} Nexora Store. Discover More. Shop Better.</span>
+          <span>Nexora 2.0 · Client-side storefront powered by DummyJSON &amp; curated catalog</span>
         </div>
       </div>
     </footer>

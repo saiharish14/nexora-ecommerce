@@ -20,19 +20,34 @@ export function CartProvider({ children }) {
   }, [couponCode]);
 
   const addToCart = (product, quantity = 1, options = {}) => {
-    if (product.stock <= 0) {
+    const stock = Number(product.stock) || 0;
+    if (stock <= 0) {
       showToast('This item is currently out of stock.', 'error');
       return;
     }
 
-    const selectedSize = options.size || (product.sizes ? product.sizes[0] : null);
-    const selectedColor = options.color || (product.colors ? product.colors[0] : null);
-    const variantKey = `${product.id}-${selectedSize || 'std'}-${selectedColor || 'std'}`;
+    const title = product.title || product.name;
+    const baseSellingPrice =
+      typeof product.discountedPrice === 'number' ? product.discountedPrice : Number(product.price) || 0;
+    const baseOriginalPrice = Number(product.originalPrice) || baseSellingPrice;
+    const selectedSize = options.size || (product.sizes?.length ? product.sizes[0] : null);
+    const selectedColor = options.color || (product.colors?.length ? product.colors[0] : null);
+    const defaultStorageObj = product.storageOptions?.length ? product.storageOptions[0] : null;
+    const selectedStorage =
+      options.storage || (defaultStorageObj ? defaultStorageObj.label || defaultStorageObj : null);
+    const matchedStorageObj = product.storageOptions?.find(
+      (opt) => (opt.label || opt) === selectedStorage
+    );
+    const storageDelta = Number(matchedStorageObj?.priceDelta) || 0;
+    const sellingPrice = Math.max(1, Number((baseSellingPrice + storageDelta).toFixed(2)));
+    const originalPrice = Math.max(sellingPrice, Number((baseOriginalPrice + storageDelta).toFixed(2)));
+    const productId = String(product.id);
+    const variantKey = `${productId}-${selectedSize || 'std'}-${selectedColor || 'std'}-${selectedStorage || 'std'}`;
 
     setCartItems((prev) => {
       const existing = prev.find((item) => item.variantKey === variantKey);
       if (existing) {
-        const nextQty = Math.min(product.stock, existing.quantity + quantity);
+        const nextQty = Math.min(stock, existing.quantity + quantity);
         return prev.map((item) =>
           item.variantKey === variantKey ? { ...item, quantity: nextQty } : item
         );
@@ -41,22 +56,25 @@ export function CartProvider({ children }) {
         ...prev,
         {
           variantKey,
-          id: product.id,
-          name: product.name,
+          id: productId,
+          title,
+          name: title,
           brand: product.brand,
           category: product.category,
-          price: product.price,
-          originalPrice: product.originalPrice || product.price,
+          subcategory: product.subcategory || '',
+          price: sellingPrice,
+          originalPrice,
           thumbnail: product.thumbnail,
-          stock: product.stock,
+          stock,
           selectedSize,
           selectedColor,
-          quantity: Math.min(product.stock, Math.max(1, quantity))
+          selectedStorage,
+          quantity: Math.min(stock, Math.max(1, quantity))
         }
       ];
     });
 
-    showToast(`Added "${product.name}" to your cart.`, 'success');
+    showToast(`Added "${title}" to your cart.`, 'success');
   };
 
   const removeFromCart = (variantKey) => {

@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { formatPrice, FREE_SHIPPING_THRESHOLD } from '../utils/helpers';
+import { handleProductImageError } from '../utils/productHelpers';
 import Breadcrumbs from '../components/Breadcrumbs';
 
 export default function Cart() {
@@ -18,7 +21,20 @@ export default function Cart() {
 
   const [couponInput, setCouponInput] = useState('');
   const [couponFeedback, setCouponFeedback] = useState('');
+  const { isAuthenticated } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
+
+  const handleProceedToCheckout = () => {
+    if (!isAuthenticated) {
+      showToast('Please sign in or create a demo profile before checkout.', 'info');
+      navigate('/login', {
+        state: { from: '/checkout', checkoutAuthRequired: true }
+      });
+      return;
+    }
+    navigate('/checkout');
+  };
 
   const handleApplyCoupon = (e) => {
     e.preventDefault();
@@ -80,7 +96,12 @@ export default function Cart() {
             {cartItems.map((item) => (
               <div key={item.variantKey} className="cart-item-row">
                 <Link to={`/product/${item.id}`}>
-                  <img src={item.thumbnail} alt={item.name} className="cart-item-img" />
+                  <img
+                    src={item.thumbnail}
+                    alt={item.title || item.name}
+                    className="cart-item-img"
+                    onError={handleProductImageError}
+                  />
                 </Link>
 
                 <div>
@@ -91,7 +112,7 @@ export default function Cart() {
                     to={`/product/${item.id}`}
                     style={{ fontWeight: 700, fontSize: '1rem', display: 'block', marginTop: 2 }}
                   >
-                    {item.name}
+                    {item.title || item.name}
                   </Link>
                   <div
                     style={{
@@ -104,6 +125,7 @@ export default function Cart() {
                   >
                     {item.selectedSize && <span>Size: {item.selectedSize}</span>}
                     {item.selectedColor && <span>Finish: {item.selectedColor}</span>}
+                    {item.selectedStorage && <span>Option: {item.selectedStorage}</span>}
                   </div>
                   <div style={{ marginTop: 8, fontWeight: 700, fontSize: '0.95rem' }}>
                     {formatPrice(item.price)}
@@ -257,9 +279,9 @@ export default function Cart() {
               type="button"
               className="btn btn-primary btn-lg btn-full"
               style={{ marginTop: 20 }}
-              onClick={() => navigate('/checkout')}
+              onClick={handleProceedToCheckout}
             >
-              <span>Proceed to Checkout</span>
+              <span>{isAuthenticated ? 'Proceed to Checkout' : 'Sign In to Checkout'}</span>
               <ArrowRight size={17} />
             </button>
           </aside>

@@ -1,10 +1,33 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Sparkles } from 'lucide-react';
-import { products } from '../data/products';
+import { useCatalog } from '../context/CatalogContext';
 import { formatPrice } from '../utils/helpers';
+import {
+  getProductTitle,
+  getSellingPrice,
+  handleProductImageError
+} from '../utils/productHelpers';
 
 export default function HeroBanner() {
-  const showcaseItems = [products[0], products[20], products[25], products[35]].filter(Boolean);
+  const { products } = useCatalog();
+
+  const showcaseItems = useMemo(() => {
+    const preferredIds = [
+      'nx-elec-headphones-9',
+      'nx-app-espresso-1',
+      'nx-elec-smartwatch-10',
+      'nx-elec-camera-11'
+    ];
+    const picked = preferredIds
+      .map((id) => products.find((p) => String(p.id) === id))
+      .filter(Boolean);
+
+    if (picked.length === 4) return picked;
+    return products.slice(0, 4);
+  }, [products]);
+
+  const totalCount = products.length;
 
   return (
     <section className="hero-section">
@@ -13,57 +36,61 @@ export default function HeroBanner() {
           <div className="hero-content">
             <div className="hero-tag">
               <Sparkles size={14} />
-              <span>Winter Signature Edit · Up to 40% Off</span>
+              <span>Nexora 2.0 · Discover More. Shop Better.</span>
             </div>
 
             <h1 className="hero-title">
-              Curated Design for <span>Modern Living.</span>
+              Curated Essentials for <span>Modern Living.</span>
             </h1>
 
             <p className="hero-subtitle">
-              Discover flagship electronics, tailored fashion, precision timepieces, and botanical
-              beauty essentials — delivered with Nexora Store speed and care.
+              Explore eight flagship departments spanning electronics, tailored fashion, footwear,
+              smart home appliances, wellness, and studio accessories — curated for everyday quality.
             </p>
 
             <div className="hero-actions">
               <Link to="/products" className="hero-btn-primary">
-                <span>Explore Collection</span>
+                <span>Shop Now</span>
                 <ArrowRight size={18} />
               </Link>
-              <Link to="/products?sort=top-rated" className="hero-btn-secondary">
-                <span>Top Rated Picks</span>
-              </Link>
+              <a href="#departments" className="hero-btn-secondary">
+                <span>Explore Categories</span>
+              </a>
             </div>
 
             <div className="hero-metrics">
               <div>
-                <div className="hero-metric-val">40+</div>
+                <div className="hero-metric-val">{totalCount}+</div>
                 <div className="hero-metric-label">Curated Products</div>
+              </div>
+              <div>
+                <div className="hero-metric-val">8</div>
+                <div className="hero-metric-label">Departments</div>
               </div>
               <div>
                 <div className="hero-metric-val">Free</div>
                 <div className="hero-metric-label">Shipping Over $100</div>
-              </div>
-              <div>
-                <div className="hero-metric-val">30-Day</div>
-                <div className="hero-metric-label">Hassle-Free Returns</div>
               </div>
             </div>
           </div>
 
           <div className="hero-visual">
             <div className="hero-showcase-grid">
-              {showcaseItems.map((item) => (
-                <Link
-                  key={item.id}
-                  to={`/product/${item.id}`}
-                  className="hero-float-card"
-                >
-                  <img src={item.thumbnail} alt={item.name} />
-                  <div className="hero-float-title">{item.name}</div>
-                  <div className="hero-float-price">{formatPrice(item.price)}</div>
-                </Link>
-              ))}
+              {showcaseItems.map((item) => {
+                const title = getProductTitle(item);
+                const price = getSellingPrice(item);
+                return (
+                  <Link key={item.id} to={`/product/${item.id}`} className="hero-float-card">
+                    <img
+                      src={item.thumbnail}
+                      alt={title}
+                      onError={handleProductImageError}
+                    />
+                    <div className="hero-float-title">{title}</div>
+                    <div className="hero-float-price">{formatPrice(price)}</div>
+                  </Link>
+                );
+              })}
             </div>
           </div>
         </div>

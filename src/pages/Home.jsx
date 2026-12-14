@@ -1,15 +1,26 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Copy, Mail, ShieldCheck, Sparkles, Truck } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Mail,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Truck
+} from 'lucide-react';
 import HeroBanner from '../components/HeroBanner';
 import CategoryCard from '../components/CategoryCard';
 import ProductCard from '../components/ProductCard';
 import QuickViewModal from '../components/QuickViewModal';
 import RatingStars from '../components/RatingStars';
+import SkeletonCard from '../components/SkeletonCard';
 import { categories, featuredBrands } from '../data/categories';
-import { products } from '../data/products';
+import { useCatalog } from '../context/CatalogContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { fetchLiveFeaturedDeals, getStoredJSON, setStoredJSON } from '../utils/helpers';
+import { getStoredJSON, setStoredJSON } from '../utils/helpers';
 
 const TESTIMONIALS = [
   {
@@ -17,47 +28,63 @@ const TESTIMONIALS = [
     role: 'Product Designer · Seattle',
     rating: 5,
     quote:
-      'Nexora Store feels effortlessly refined. My headphones and leather weekender arrived in 48 hours packaged like a luxury boutique.'
+      'Nexora feels effortlessly refined. My studio headphones and espresso machine arrived within two days with zero clutter.'
   },
   {
     name: 'Rohan Kapoor',
     role: 'Software Architect · Austin',
     rating: 5,
     quote:
-      'Clean filtering, accurate stock counts, and zero clutter. The checkout flow and order tracking are faster than any site I use.'
+      'Clean department filtering, live stock indicators, and smooth quick-view controls make comparing gear effortless.'
   },
   {
     name: 'Claire Dubois',
     role: 'Creative Director · New York',
     rating: 5,
     quote:
-      'The curated beauty and home collections are spot on. Wishlist-to-cart sync across refreshes saved my whole seasonal shopping list.'
+      'Having fashion, beauty, and home appliances curated in one cohesive light aesthetic saved me hours of browsing.'
   }
 ];
 
 export default function Home() {
+  const { products, loading, fromFallback, error, reloadCatalog } = useCatalog();
+  const { recentlyViewed } = useAuth();
+  const { showToast } = useToast();
+
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(() =>
     getStoredJSON('nexora_newsletter_subscribed', false)
   );
-  const [liveDealCount, setLiveDealCount] = useState(null);
-  const { showToast } = useToast();
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchLiveFeaturedDeals(controller.signal)
-      .then((items) => setLiveDealCount(items.length))
-      .catch(() => {
-        // Silent graceful fallback to static catalog
-      });
-    return () => controller.abort();
-  }, []);
+  const categoryCounts = useMemo(() => {
+    const counts = {};
+    products.forEach((p) => {
+      counts[p.category] = (counts[p.category] || 0) + 1;
+    });
+    return counts;
+  }, [products]);
 
-  const trendingProducts = products.filter((p) => p.isTrending).slice(0, 8);
-  const bestSellers = products.filter((p) => p.isBestSeller).slice(0, 8);
-  const newArrivals = products.filter((p) => p.isNewArrival).slice(0, 4);
+  const featuredProducts = useMemo(
+    () => products.filter((p) => p.isFeatured).slice(0, 8),
+    [products]
+  );
+
+  const trendingProducts = useMemo(
+    () => products.filter((p) => p.isTrending).slice(0, 8),
+    [products]
+  );
+
+  const bestSellers = useMemo(
+    () => products.filter((p) => p.isBestSeller).slice(0, 8),
+    [products]
+  );
+
+  const newArrivals = useMemo(
+    () => products.filter((p) => p.isNewArrival).slice(0, 8),
+    [products]
+  );
 
   const handleCopyCode = () => {
     navigator.clipboard?.writeText('NEXORA15').catch(() => {});
@@ -76,7 +103,7 @@ export default function Home() {
     setSubscribed(true);
     setStoredJSON('nexora_newsletter_subscribed', true);
     setNewsletterEmail('');
-    showToast('Subscribed to Nexora Store insider drops!', 'success');
+    showToast('Subscribed to Nexora insider drops!', 'success');
   };
 
   return (
@@ -86,6 +113,16 @@ export default function Home() {
       {/* Trust Highlights */}
       <section className="section-sm" style={{ paddingTop: 0 }}>
         <div className="container">
+          {fromFallback && error && (
+            <div className="api-notice-banner" style={{ marginBottom: 16 }}>
+              <span>Showing offline curated catalog. Live API sync unavailable right now.</span>
+              <button type="button" className="btn btn-outline btn-sm" onClick={reloadCatalog}>
+                <RefreshCw size={14} />
+                <span>Retry Sync</span>
+              </button>
+            </div>
+          )}
+
           <div
             style={{
               display: 'grid',
@@ -94,9 +131,21 @@ export default function Home() {
             }}
           >
             {[
-              { icon: Truck, title: 'Express Free Shipping', desc: 'Complimentary on orders over $100' },
-              { icon: ShieldCheck, title: 'Authentic Brands Only', desc: '100% verified quality & warranty' },
-              { icon: Sparkles, title: 'Curated Seasonal Drops', desc: 'Fresh arrivals added weekly' }
+              {
+                icon: Truck,
+                title: 'Express Free Shipping',
+                desc: 'Complimentary on orders over $100'
+              },
+              {
+                icon: ShieldCheck,
+                title: 'Authentic Brands Only',
+                desc: 'Verified warranty & 30-day returns'
+              },
+              {
+                icon: Sparkles,
+                title: '8 Curated Departments',
+                desc: `${products.length}+ products across tech, home & style`
+              }
             ].map((item) => (
               <div
                 key={item.title}
@@ -105,9 +154,9 @@ export default function Home() {
                   alignItems: 'center',
                   gap: 14,
                   padding: '16px 20px',
-                  backgroundColor: 'var(--bg-subtle)',
+                  backgroundColor: 'var(--bg-surface)',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-light)'
+                  border: '1px solid var(--border-color)'
                 }}
               >
                 <div
@@ -137,58 +186,63 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Shop by Categories */}
-      <section className="section">
+      {/* Shop by Category */}
+      <section className="section" id="departments">
         <div className="container">
           <div className="section-header">
             <div>
-              <div className="section-eyebrow">Browse Collections</div>
-              <h2 className="section-title">Shop by Categories</h2>
+              <div className="section-eyebrow">8 Signature Departments</div>
+              <h2 className="section-title">Shop by Category</h2>
               <p className="section-subtitle">
-                Explore eight signature departments tailored for every lifestyle.
+                Discover More. Shop Better — explore electronics, fashion, footwear, home &amp;
+                appliances.
               </p>
             </div>
             <Link to="/products" className="btn btn-outline btn-sm">
-              <span>View All Categories</span>
+              <span>Browse Full Catalog</span>
               <ArrowRight size={15} />
             </Link>
           </div>
 
           <div className="categories-grid">
             {categories.map((cat) => (
-              <CategoryCard key={cat.id} category={cat} />
+              <CategoryCard
+                key={cat.id}
+                category={cat}
+                productCount={categoryCounts[cat.name] || 0}
+              />
             ))}
           </div>
         </div>
       </section>
 
-      {/* Trending Products */}
-      <section className="section" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+      {/* Featured Products */}
+      <section className="section" style={{ backgroundColor: 'var(--bg-secondary)' }}>
         <div className="container">
           <div className="section-header">
             <div>
-              <div className="section-eyebrow">
-                Most Wanted {liveDealCount ? `· ${liveDealCount} Live Synced Deals` : ''}
-              </div>
-              <h2 className="section-title">Trending Products</h2>
+              <div className="section-eyebrow">Editor&apos;s Selection</div>
+              <h2 className="section-title">Featured Products</h2>
               <p className="section-subtitle">
-                High-demand pieces shoppers are adding to their carts right now.
+                Standout flagship devices, smart appliances, and refined essentials.
               </p>
             </div>
-            <Link to="/products?sort=popularity" className="btn btn-outline btn-sm">
-              <span>Explore Trending</span>
+            <Link to="/products?sort=recommended" className="btn btn-outline btn-sm">
+              <span>View Featured</span>
               <ArrowRight size={15} />
             </Link>
           </div>
 
           <div className="products-grid">
-            {trendingProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onQuickView={setQuickViewProduct}
-              />
-            ))}
+            {loading && products.length === 0
+              ? Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)
+              : featuredProducts.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onQuickView={setQuickViewProduct}
+                  />
+                ))}
           </div>
         </div>
       </section>
@@ -198,7 +252,7 @@ export default function Home() {
         <div className="container">
           <div className="promo-banner">
             <div className="promo-banner-content">
-              <span className="badge badge-purple">Limited Time Privilege</span>
+              <span className="badge badge-purple">Limited-Time Privilege</span>
               <h2 className="promo-banner-title">Take 15% Off Your Next Order</h2>
               <p className="promo-banner-desc">
                 Apply promo code <strong>NEXORA15</strong> at checkout on orders over $50, or
@@ -227,15 +281,75 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Best Sellers */}
+      {/* Trending Products */}
       <section className="section" style={{ paddingTop: 16 }}>
+        <div className="container">
+          <div className="section-header">
+            <div>
+              <div className="section-eyebrow">Most Wanted</div>
+              <h2 className="section-title">Trending Products</h2>
+              <p className="section-subtitle">
+                High-demand pieces shoppers are adding to their carts right now.
+              </p>
+            </div>
+            <Link to="/products?sort=popularity" className="btn btn-outline btn-sm">
+              <span>Explore Trending</span>
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+
+          <div className="products-grid">
+            {trendingProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                onQuickView={setQuickViewProduct}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Seasonal Collections Split Promo */}
+      <section className="section-sm">
+        <div className="container">
+          <div className="promo-split-grid">
+            <Link to="/category/home-appliances" className="promo-split-card">
+              <div>
+                <span className="badge badge-purple">Seasonal Collection</span>
+                <h3>Smart Living &amp; Home Appliances</h3>
+                <p>Precision espresso makers, LiDAR vacuums, and HEPA air care.</p>
+                <span className="promo-split-link">
+                  Shop Home Appliances <ArrowRight size={15} />
+                </span>
+              </div>
+              <img src="/images/custom/espresso-machine.jpg" alt="Smart Home Appliances" />
+            </Link>
+
+            <Link to="/category/sports-fitness" className="promo-split-card">
+              <div>
+                <span className="badge badge-purple">Active Studio Edit</span>
+                <h3>Sports, Yoga &amp; Home Gym</h3>
+                <p>Adjustable cast-iron dumbbells, cork alignment mats, and outdoor gear.</p>
+                <span className="promo-split-link">
+                  Shop Sports &amp; Fitness <ArrowRight size={15} />
+                </span>
+              </div>
+              <img src="/images/custom/yoga-mat.jpg" alt="Sports and Fitness Gear" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Best Sellers */}
+      <section className="section" style={{ backgroundColor: 'var(--bg-secondary)' }}>
         <div className="container">
           <div className="section-header">
             <div>
               <div className="section-eyebrow">Customer Favorites</div>
               <h2 className="section-title">Best Sellers</h2>
               <p className="section-subtitle">
-                Top-rated essentials backed by verified shopper reviews.
+                Top-rated essentials backed by catalog &amp; demo ratings.
               </p>
             </div>
             <Link to="/products?sort=top-rated" className="btn btn-outline btn-sm">
@@ -257,14 +371,14 @@ export default function Home() {
       </section>
 
       {/* New Arrivals */}
-      <section className="section" style={{ backgroundColor: 'var(--bg-subtle)' }}>
+      <section className="section">
         <div className="container">
           <div className="section-header">
             <div>
               <div className="section-eyebrow">Just Landed</div>
               <h2 className="section-title">New Arrivals</h2>
               <p className="section-subtitle">
-                Fresh additions across tech, footwear, accessories, and beauty.
+                Fresh additions across electronics, footwear, accessories, and home appliances.
               </p>
             </div>
             <Link to="/products?sort=newest" className="btn btn-outline btn-sm">
@@ -274,7 +388,7 @@ export default function Home() {
           </div>
 
           <div className="products-grid">
-            {newArrivals.map((product) => (
+            {newArrivals.slice(0, 4).map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}
@@ -284,6 +398,34 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Recently Viewed Products */}
+      {recentlyViewed.length > 0 && (
+        <section className="section" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+          <div className="container">
+            <div className="section-header">
+              <div>
+                <div className="section-eyebrow">Pick Up Where You Left Off</div>
+                <h2 className="section-title">Recently Viewed</h2>
+              </div>
+              <Link to="/products" className="btn btn-outline btn-sm">
+                <span>Continue Exploring</span>
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+
+            <div className="products-grid">
+              {recentlyViewed.slice(0, 4).map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onQuickView={setQuickViewProduct}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Featured Brands */}
       <section className="section">
@@ -344,7 +486,7 @@ export default function Home() {
           <div className="newsletter-box">
             <span className="badge badge-purple">
               <Mail size={13} />
-              <span>Nexora Store Insiders</span>
+              <span>Nexora Insiders</span>
             </span>
             <h2 className="section-title" style={{ marginTop: 12 }}>
               Get Early Access to Drops &amp; Private Sales

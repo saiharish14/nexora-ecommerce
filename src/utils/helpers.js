@@ -1,3 +1,5 @@
+import { formatCurrency } from './formatCurrency';
+
 // Utility helpers for formatting, pricing, storage, and Fetch API catalog enrichment
 
 export const COUPONS = {
@@ -9,15 +11,7 @@ export const COUPONS = {
 export const FREE_SHIPPING_THRESHOLD = 100;
 export const STANDARD_SHIPPING_FEE = 9.99;
 
-export function formatPrice(amount) {
-  const num = Number(amount) || 0;
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(num);
-}
+export const formatPrice = formatCurrency;
 
 export function getStoredJSON(key, fallback) {
   try {
@@ -84,10 +78,6 @@ export function generateDemoOrderId() {
   return `NXR-${new Date().getFullYear()}-${suffix}`;
 }
 
-/**
- * Fetch API integration: fetches live promotional flash-deal metadata from DummyJSON
- * with a silent timeout & fallback so UI always remains fast and reliable.
- */
 export async function fetchLiveFeaturedDeals(signal) {
   const response = await fetch('https://dummyjson.com/products?limit=8&skip=10', { signal });
   if (!response.ok) {

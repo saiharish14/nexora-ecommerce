@@ -1,38 +1,48 @@
 :root {
-  /* Core Palette - Clean White, Deep Black, Subtle Purple Accents */
-  --bg-page: #ffffff;
-  --bg-subtle: #f8f7fb;
-  --bg-muted: #f2f0f7;
-  --bg-card: #ffffff;
-  --bg-dark: #0e0e11;
-  --bg-dark-elevated: #18181f;
+  /* Core Nexora 2.0 Design System Palette */
+  --color-primary: #123F36;
+  --color-secondary: #2A6B5C;
+  --color-accent: #C49A45;
+  --bg-main: #E8DCC4;
+  --bg-surface: #FFFFFF;
+  --bg-secondary: #F7F5F0;
+  --text-primary: #1F2937;
+  --border-color: #D9D9D9;
 
-  --text-primary: #111116;
-  --text-secondary: #525260;
-  --text-muted: #7b7b8a;
-  --text-on-dark: #ffffff;
+  /* Semantic Layout & Surface Tokens */
+  --bg-page: var(--bg-main);
+  --bg-subtle: var(--bg-secondary);
+  --bg-muted: #EFE8D8;
+  --bg-card: var(--bg-surface);
+  --bg-dark: var(--color-primary);
+  --bg-dark-elevated: var(--color-secondary);
 
-  /* Purple Accents */
-  --accent-primary: #6d28d9;
-  --accent-hover: #5b21b6;
-  --accent-bright: #7c3aed;
-  --accent-soft: #f3efff;
-  --accent-soft-hover: #e7dffe;
-  --accent-border: #ddd6fe;
+  --text-secondary: #4B5563;
+  --text-muted: #6B7280;
+  --text-on-dark: #FFFFFF;
 
-  /* Semantic Colors */
-  --success: #059669;
-  --success-soft: #ecfdf5;
-  --warning: #d97706;
-  --warning-soft: #fffbeb;
-  --danger: #dc2626;
-  --danger-soft: #fef2f2;
-  --star-color: #f59e0b;
+  /* Brand & Accent Mappings */
+  --accent-primary: var(--color-primary);
+  --accent-hover: var(--color-secondary);
+  --accent-bright: var(--color-accent);
+  --accent-soft: #E8F1EE;
+  --accent-soft-hover: #D6E7E2;
+  --accent-border: var(--color-secondary);
+  --gold-soft: rgba(196, 154, 69, 0.16);
+
+  /* Semantic Status Colors */
+  --success: #2A6B5C;
+  --success-soft: #E8F1EE;
+  --warning: #9A6E18;
+  --warning-soft: #FBF4E4;
+  --danger: #B91C1C;
+  --danger-soft: #FEF2F2;
+  --star-color: var(--color-accent);
 
   /* Borders & Dividers */
-  --border-light: #eae9f0;
-  --border-medium: #d7d5e2;
-  --border-dark: #282834;
+  --border-light: var(--border-color);
+  --border-medium: var(--border-color);
+  --border-dark: rgba(255, 255, 255, 0.18);
 
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -47,11 +57,11 @@
   --radius-full: 9999px;
 
   /* Shadows */
-  --shadow-xs: 0 1px 2px rgba(14, 14, 17, 0.04);
-  --shadow-sm: 0 4px 12px rgba(14, 14, 17, 0.05);
-  --shadow-md: 0 10px 28px rgba(14, 14, 17, 0.08);
-  --shadow-lg: 0 20px 44px rgba(14, 14, 17, 0.12);
-  --shadow-purple: 0 10px 24px rgba(109, 40, 217, 0.18);
+  --shadow-xs: 0 1px 2px rgba(18, 63, 54, 0.05);
+  --shadow-sm: 0 4px 12px rgba(18, 63, 54, 0.07);
+  --shadow-md: 0 10px 28px rgba(18, 63, 54, 0.1);
+  --shadow-lg: 0 20px 44px rgba(18, 63, 54, 0.14);
+  --shadow-brand: 0 10px 24px rgba(18, 63, 54, 0.2);
 
   /* Layout */
   --container-max: 1320px;
@@ -59,6 +69,6 @@
 
   /* Transitions */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --transition-fast: 0.18s cubic-bezier(0.22, 1, 0.36, 1);
-  --transition-base: 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 180ms var(--ease-out);
+  --transition-base: 260ms var(--ease-out);
 }

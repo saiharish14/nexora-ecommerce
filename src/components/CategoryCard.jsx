@@ -1,14 +1,20 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
+import { handleProductImageError } from '../utils/productHelpers';
 
-export default function CategoryCard({ category }) {
+export default function CategoryCard({ category, productCount }) {
   return (
-    <Link
-      to={`/products?category=${encodeURIComponent(category.slug)}`}
-      className="category-card"
-    >
+    <Link to={`/category/${category.slug}`} className="category-card">
       <div className="category-img-wrap">
-        <img src={category.image} alt={category.name} loading="lazy" />
+        <img
+          src={category.image}
+          alt={category.name}
+          loading="lazy"
+          onError={handleProductImageError}
+        />
+        {typeof productCount === 'number' && productCount > 0 && (
+          <span className="category-count-pill">{productCount} items</span>
+        )}
       </div>
       <div className="category-info">
         <div>

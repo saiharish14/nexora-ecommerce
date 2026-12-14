@@ -1,23 +1,36 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Heart, Minus, Plus, ShoppingBag, X } from 'lucide-react';
+import { ArrowRight, GitCompareArrows, Heart, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
+import { useCompare } from '../context/CompareContext';
 import { formatPrice } from '../utils/helpers';
+import {
+  getDiscountPercent,
+  getOriginalPrice,
+  getProductTitle,
+  getSellingPrice,
+  handleProductImageError
+} from '../utils/productHelpers';
 import RatingStars from './RatingStars';
 
 export default function QuickViewModal({ product, onClose }) {
   const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
+  const { isCompared, toggleCompare } = useCompare();
 
   const [selectedSize, setSelectedSize] = useState(null);
   const [selectedColor, setSelectedColor] = useState(null);
+  const [selectedStorage, setSelectedStorage] = useState(null);
   const [quantity, setQuantity] = useState(1);
 
   useEffect(() => {
     if (product) {
-      setSelectedSize(product.sizes ? product.sizes[0] : null);
-      setSelectedColor(product.colors ? product.colors[0] : null);
+      setSelectedSize(product.sizes?.length ? product.sizes[0] : null);
+      setSelectedColor(product.colors?.length ? product.colors[0] : null);
+      const firstStorage = product.storageOptions?.length ? product.storageOptions[0] : null;
+      setSelectedStorage(firstStorage ? firstStorage.label || firstStorage : null);
       setQuantity(1);
     }
   }, [product]);
@@ -32,10 +45,21 @@ export default function QuickViewModal({ product, onClose }) {
 
   if (!product) return null;
 
+  const title = getProductTitle(product);
+  const baseSelling = getSellingPrice(product);
+  const baseOriginal = getOriginalPrice(product);
+  const matchedStorage = product.storageOptions?.find(
+    (opt) => (opt.label || opt) === selectedStorage
+  );
+  const storageDelta = Number(matchedStorage?.priceDelta) || 0;
+  const sellingPrice = Math.max(1, Number((baseSelling + storageDelta).toFixed(2)));
+  const originalPrice = Math.max(sellingPrice, Number((baseOriginal + storageDelta).toFixed(2)));
+  const discountPct = getDiscountPercent(product);
   const wishlisted = isWishlisted(product.id);
-  const outOfStock = product.stock <= 0;
+  const compared = isCompared(product.id);
+  const outOfStock = (Number(product.stock) || 0) <= 0;
 
-  return (
+  return createPortal(
     <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <button
@@ -49,13 +73,22 @@ export default function QuickViewModal({ product, onClose }) {
 
         <div className="quickview-grid">
           <div className="quickview-img-wrap">
-            <img src={product.images?.[0] || product.thumbnail} alt={product.name} />
+            <img
+              src={product.images?.[0] || product.thumbnail}
+              alt={title}
+              onError={handleProductImageError}
+            />
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div>
-              <span className="badge badge-purple">{product.category}</span>
-              <h2 style={{ fontSize: '1.4rem', marginTop: 8 }}>{product.name}</h2>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <span className="badge badge-purple">{product.category}</span>
+                {product.subcategory && (
+                  <span className="badge badge-soft-neutral">{product.subcategory}</span>
+                )}
+              </div>
+              <h2 style={{ fontSize: '1.4rem', marginTop: 8 }}>{title}</h2>
               <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)', marginTop: 4 }}>
                 Brand: <strong>{product.brand}</strong>
               </div>
@@ -65,14 +98,14 @@ export default function QuickViewModal({ product, onClose }) {
 
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
               <span style={{ fontSize: '1.5rem', fontWeight: 800 }}>
-                {formatPrice(product.price)}
+                {formatPrice(sellingPrice)}
               </span>
-              {product.originalPrice > product.price && (
+              {originalPrice > sellingPrice && (
                 <>
                   <span style={{ textDecoration: 'line-through', color: 'var(--text-muted)' }}>
-                    {formatPrice(product.originalPrice)}
+                    {formatPrice(originalPrice)}
                   </span>
-                  <span className="badge badge-dark">{product.discount}% OFF</span>
+                  <span className="badge badge-dark">{discountPct}% OFF</span>
                 </>
               )}
             </div>
@@ -81,7 +114,7 @@ export default function QuickViewModal({ product, onClose }) {
               {product.description}
             </p>
 
-            {product.sizes && (
+            {Array.isArray(product.sizes) && product.sizes.length > 1 && (
               <div>
                 <div style={{ fontSize: '0.82rem', fontWeight: 700, marginBottom: 6 }}>
                   Select Size
@@ -101,7 +134,30 @@ export default function QuickViewModal({ product, onClose }) {
               </div>
             )}
 
-            {product.colors && (
+            {Array.isArray(product.storageOptions) && product.storageOptions.length > 1 && (
+              <div>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, marginBottom: 6 }}>
+                  Configuration / Storage
+                </div>
+                <div className="variant-chips">
+                  {product.storageOptions.map((opt) => {
+                    const label = opt.label || opt;
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        className={`variant-chip ${selectedStorage === label ? 'is-active' : ''}`}
+                        onClick={() => setSelectedStorage(label)}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {Array.isArray(product.colors) && product.colors.length > 1 && (
               <div>
                 <div style={{ fontSize: '0.82rem', fontWeight: 700, marginBottom: 6 }}>
                   Finish / Color
@@ -121,7 +177,7 @@ export default function QuickViewModal({ product, onClose }) {
               </div>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
               <div className="qty-control">
                 <button
                   type="button"
@@ -152,7 +208,8 @@ export default function QuickViewModal({ product, onClose }) {
                 onClick={() => {
                   addToCart(product, quantity, {
                     size: selectedSize,
-                    color: selectedColor
+                    color: selectedColor,
+                    storage: selectedStorage
                   });
                   onClose();
                 }}
@@ -169,6 +226,16 @@ export default function QuickViewModal({ product, onClose }) {
               >
                 <Heart size={18} fill={wishlisted ? 'currentColor' : 'none'} />
               </button>
+
+              <button
+                type="button"
+                className={`btn btn-outline ${compared ? 'btn-soft' : ''}`}
+                onClick={() => toggleCompare(product)}
+                aria-label="Toggle product comparison"
+                title={compared ? 'Remove from comparison' : 'Compare'}
+              >
+                <GitCompareArrows size={18} />
+              </button>
             </div>
 
             <Link
@@ -180,7 +247,7 @@ export default function QuickViewModal({ product, onClose }) {
                 gap: 6,
                 fontSize: '0.88rem',
                 fontWeight: 600,
-                color: 'var(--accent-primary)',
+                color: 'var(--color-primary)',
                 marginTop: 4
               }}
             >
@@ -190,6 +257,7 @@ export default function QuickViewModal({ product, onClose }) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

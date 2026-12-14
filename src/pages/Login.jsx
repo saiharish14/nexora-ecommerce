@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Info, Lock } from 'lucide-react';
+import { Eye, EyeOff, Info, Lock, ShoppingBag } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function Login() {
-  const { loginDemoUser } = useAuth();
+  const { isAuthenticated, loginDemoUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from || '/profile';
+  const checkoutAuthRequired = Boolean(location.state?.checkoutAuthRequired);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,6 +16,12 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [authError, setAuthError] = useState('');
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(redirectTo, { replace: true });
+    }
+  }, [isAuthenticated, navigate, redirectTo]);
 
   const validate = () => {
     const next = {};
@@ -37,7 +44,7 @@ export default function Login() {
       setAuthError(res.error);
       return;
     }
-    navigate(redirectTo);
+    navigate(redirectTo, { replace: true });
   };
 
   return (
@@ -48,18 +55,36 @@ export default function Login() {
             <Lock size={12} />
             <span>Demo Authentication Flow</span>
           </span>
-          <h1 style={{ fontSize: '1.65rem', marginTop: 10 }}>Sign in to Nexora Store</h1>
+          <h1 style={{ fontSize: '1.65rem', marginTop: 10 }}>Sign in to Nexora</h1>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginTop: 4 }}>
-            Access your saved addresses, wishlist, and order history.
+            Access your saved addresses, checkout, and order tracking.
           </p>
         </div>
+
+        {checkoutAuthRequired && (
+          <div className="auth-checkout-banner">
+            <ShoppingBag size={17} color="var(--color-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <strong>Sign in required before checkout:</strong> Your shopping cart is safely
+              preserved. Sign in or{' '}
+              <Link
+                to="/register"
+                state={location.state}
+                style={{ color: 'var(--color-primary)', fontWeight: 700, textDecoration: 'underline' }}
+              >
+                create a new demo profile
+              </Link>{' '}
+              to continue to checkout.
+            </div>
+          </div>
+        )}
 
         <div
           style={{
             padding: '12px 14px',
             borderRadius: 'var(--radius-sm)',
-            backgroundColor: 'var(--accent-soft)',
-            border: '1px solid var(--accent-border)',
+            backgroundColor: 'var(--bg-secondary)',
+            border: '1px solid var(--border-color)',
             fontSize: '0.8rem',
             color: 'var(--text-primary)',
             marginBottom: 20,
@@ -68,14 +93,11 @@ export default function Login() {
             alignItems: 'flex-start'
           }}
         >
-          <Info size={16} color="var(--accent-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
+          <Info size={16} color="var(--color-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
           <div>
-            <strong>Client-Side Demo Auth:</strong> Sessions are stored in browser LocalStorage for
-            preview purposes only (not connected to a production auth backend). New here?{' '}
-            <Link to="/register" style={{ color: 'var(--accent-primary)', fontWeight: 700 }}>
-              Create your new profile
-            </Link>
-            .
+            <strong>Frontend Demo Auth Only:</strong> Profiles and sessions are browser-specific
+            (LocalStorage) for demonstration purposes and are not connected to a backend server.
+            Passwords are never stored in LocalStorage.
           </div>
         </div>
 
@@ -152,8 +174,12 @@ export default function Login() {
         </form>
 
         <p style={{ textAlign: 'center', marginTop: 20, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-          New to Nexora Store?{' '}
-          <Link to="/register" style={{ color: 'var(--accent-primary)', fontWeight: 700 }}>
+          New to Nexora?{' '}
+          <Link
+            to="/register"
+            state={location.state}
+            style={{ color: 'var(--color-primary)', fontWeight: 700 }}
+          >
             Create a new profile
           </Link>
         </p>

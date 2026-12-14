@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,12 +9,15 @@ import {
   MapPin,
   PackageCheck,
   ShieldCheck,
-  Truck
+  Tag,
+  Truck,
+  X
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatPrice, generateDemoOrderId } from '../utils/helpers';
+import { handleProductImageError } from '../utils/productHelpers';
 import Breadcrumbs from '../components/Breadcrumbs';
 
 const STEPS = [
@@ -25,17 +28,23 @@ const STEPS = [
 ];
 
 export default function Checkout() {
-  const { cartItems, totals, clearCart } = useCart();
-  const { user, addresses, addAddress, placeDemoOrder } = useAuth();
+  const {
+    cartItems,
+    totals,
+    couponCode,
+    applyCoupon,
+    removeCoupon,
+    clearCart
+  } = useCart();
+  const { user, isAuthenticated, addresses, addAddress, placeDemoOrder } = useAuth();
   const { showToast } = useToast();
 
+  const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0];
+
   const [step, setStep] = useState(1);
-  const [selectedAddressId, setSelectedAddressId] = useState(
-    addresses[0]?.id || 'new'
-  );
+  const [selectedAddressId, setSelectedAddressId] = useState(defaultAddr?.id || 'new');
   const [shippingForm, setShippingForm] = useState({
     fullName: user?.fullName || '',
-    email: user?.email || '',
     phone: user?.phone || '',
     street: '',
     city: '',
@@ -45,13 +54,42 @@ export default function Checkout() {
   });
   const [formErrors, setFormErrors] = useState({});
   const [paymentMethod, setPaymentMethod] = useState('cod');
-  const [demoCardLast4, setDemoCardLast4] = useState('4242');
+  const [couponInput, setCouponInput] = useState('');
+  const [couponFeedback, setCouponFeedback] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+
+  useEffect(() => {
+    if (selectedAddressId === 'new' && addresses.length > 0 && !confirmedOrder) {
+      const def = addresses.find((a) => a.isDefault) || addresses[0];
+      if (def) setSelectedAddressId(def.id);
+    }
+  }, [addresses, confirmedOrder]);
+
+  if (!isAuthenticated) {
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: '/checkout', checkoutAuthRequired: true }}
+        replace
+      />
+    );
+  }
 
   const activeAddress =
     selectedAddressId !== 'new'
       ? addresses.find((a) => a.id === selectedAddressId)
       : null;
+
+  const handleApplyCoupon = (e) => {
+    e.preventDefault();
+    const res = applyCoupon(couponInput);
+    if (!res.ok) {
+      setCouponFeedback(res.message);
+    } else {
+      setCouponFeedback('');
+      setCouponInput('');
+    }
+  };
 
   const handleAddressContinue = (e) => {
     e.preventDefault();
@@ -72,7 +110,7 @@ export default function Checkout() {
     if (Object.keys(next).length > 0) return;
 
     const saved = addAddress({
-      label: 'Shipping',
+      label: addresses.length === 0 ? 'Home' : 'Shipping',
       fullName: shippingForm.fullName.trim(),
       phone: shippingForm.phone.trim(),
       street: shippingForm.street.trim(),
@@ -81,7 +119,9 @@ export default function Checkout() {
       postalCode: shippingForm.postalCode.trim(),
       country: shippingForm.country.trim() || 'United States'
     });
-    setSelectedAddressId(saved.id);
+    if (saved) {
+      setSelectedAddressId(saved.id);
+    }
     setStep(2);
   };
 
@@ -90,34 +130,46 @@ export default function Checkout() {
     const chosenAddress = activeAddress || shippingForm;
     const paymentLabel =
       paymentMethod === 'cod'
-        ? 'Cash on Delivery'
+        ? 'Cash on Delivery (Demo)'
         : paymentMethod === 'card'
-        ? `Demo Card (•••• ${demoCardLast4 || '4242'})`
-        : 'Demo Instant Wallet';
+        ? 'Simulated Demo Card (No card details stored)'
+        : 'Simulated Instant Wallet (Demo)';
 
     const order = placeDemoOrder({
       id: orderId,
       paymentMethod: paymentLabel,
+      couponCode: totals.appliedCoupon?.code || null,
       items: cartItems.map((item) => ({
         id: item.id,
-        name: item.name,
+        title: item.title || item.name,
+        name: item.title || item.name,
         price: item.price,
         quantity: item.quantity,
         thumbnail: item.thumbnail,
         selectedSize: item.selectedSize,
-        selectedColor: item.selectedColor
+        selectedColor: item.selectedColor,
+        selectedStorage: item.selectedStorage
       })),
       subtotal: totals.subtotal,
+      productSavings: totals.productSavings,
       discount: totals.couponDiscount,
       deliveryCharge: totals.deliveryCharge,
       total: totals.total,
-      shippingAddress: chosenAddress
+      shippingAddress: {
+        fullName: chosenAddress.fullName,
+        phone: chosenAddress.phone,
+        street: chosenAddress.street,
+        city: chosenAddress.city,
+        state: chosenAddress.state,
+        postalCode: chosenAddress.postalCode,
+        country: chosenAddress.country
+      }
     });
 
     setConfirmedOrder(order);
     clearCart();
     setStep(4);
-    showToast(`Order ${orderId} confirmed!`, 'success');
+    showToast(`Demo order ${orderId} confirmed!`, 'success');
   };
 
   if (cartItems.length === 0 && !confirmedOrder) {
@@ -142,7 +194,8 @@ export default function Checkout() {
       <div style={{ marginBottom: 24 }}>
         <h1 className="section-title">Checkout</h1>
         <p className="section-subtitle">
-          Multi-step Nexora Store demo checkout — no real payment is processed.
+          Signed in as <strong>{user.fullName}</strong> ({user.email}) · Simulated Nexora demo
+          checkout
         </p>
       </div>
 
@@ -166,7 +219,10 @@ export default function Checkout() {
       </div>
 
       {step === 4 && confirmedOrder ? (
-        <div className="surface-card" style={{ maxWidth: 740, margin: '0 auto', textAlign: 'center', padding: 40 }}>
+        <div
+          className="surface-card"
+          style={{ maxWidth: 740, margin: '0 auto', textAlign: 'center', padding: 40 }}
+        >
           <div
             style={{
               width: 68,
@@ -183,19 +239,20 @@ export default function Checkout() {
             <CheckCircle2 size={36} />
           </div>
 
-          <span className="badge badge-purple">Demo Order Placed</span>
+          <span className="badge badge-accent">Demo Order Confirmed</span>
           <h2 style={{ fontSize: '1.85rem', marginTop: 10 }}>Thank You for Your Order!</h2>
           <p style={{ color: 'var(--text-secondary)', marginTop: 8 }}>
-            Your demo order has been recorded locally in your Order History.
+            Your demo order is saved locally in your browser&apos;s Order History (not a real
+            backend transaction).
           </p>
 
           <div
             style={{
               margin: '24px auto',
               padding: '16px 22px',
-              backgroundColor: 'var(--bg-subtle)',
+              backgroundColor: 'var(--bg-secondary)',
               borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--border-light)',
+              border: '1px solid var(--border-color)',
               display: 'inline-flex',
               flexDirection: 'column',
               gap: 4
@@ -204,7 +261,13 @@ export default function Checkout() {
             <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
               Unique Demo Order ID
             </span>
-            <strong style={{ fontSize: '1.35rem', letterSpacing: '0.04em', color: 'var(--accent-primary)' }}>
+            <strong
+              style={{
+                fontSize: '1.35rem',
+                letterSpacing: '0.04em',
+                color: 'var(--color-primary)'
+              }}
+            >
               {confirmedOrder.id}
             </strong>
           </div>
@@ -212,26 +275,38 @@ export default function Checkout() {
           <div
             style={{
               textAlign: 'left',
-              backgroundColor: 'var(--bg-subtle)',
+              backgroundColor: 'var(--bg-secondary)',
               padding: 20,
               borderRadius: 'var(--radius-md)',
+              border: '1px solid var(--border-color)',
               marginBottom: 24,
               display: 'grid',
               gap: 10,
               fontSize: '0.9rem'
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
               <span style={{ color: 'var(--text-secondary)' }}>Payment Method:</span>
               <strong>{confirmedOrder.paymentMethod}</strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
               <span style={{ color: 'var(--text-secondary)' }}>Delivering To:</span>
               <strong>
-                {confirmedOrder.shippingAddress.fullName}, {confirmedOrder.shippingAddress.city}
+                {confirmedOrder.shippingAddress.fullName}, {confirmedOrder.shippingAddress.street},{' '}
+                {confirmedOrder.shippingAddress.city}
               </strong>
             </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            {confirmedOrder.discount > 0 && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                <span style={{ color: 'var(--text-secondary)' }}>
+                  Coupon Applied ({confirmedOrder.couponCode}):
+                </span>
+                <strong style={{ color: 'var(--color-secondary)' }}>
+                  -{formatPrice(confirmedOrder.discount)}
+                </strong>
+              </div>
+            )}
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
               <span style={{ color: 'var(--text-secondary)' }}>Order Total:</span>
               <strong>{formatPrice(confirmedOrder.total)}</strong>
             </div>
@@ -240,7 +315,7 @@ export default function Checkout() {
           <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
             <Link to="/orders" className="btn btn-primary">
               <PackageCheck size={17} />
-              <span>View Order History</span>
+              <span>Track &amp; View Order History</span>
             </Link>
             <Link to="/products" className="btn btn-outline">
               Continue Shopping
@@ -252,9 +327,17 @@ export default function Checkout() {
           <div className="surface-card">
             {step === 1 && (
               <form onSubmit={handleAddressContinue}>
-                <h2 style={{ fontSize: '1.2rem', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <MapPin size={18} color="var(--accent-primary)" />
-                  <span>1. Shipping Address</span>
+                <h2
+                  style={{
+                    fontSize: '1.2rem',
+                    marginBottom: 16,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8
+                  }}
+                >
+                  <MapPin size={18} color="var(--color-primary)" />
+                  <span>1. Select Shipping Address</span>
                 </h2>
 
                 {addresses.length > 0 && (
@@ -270,10 +353,12 @@ export default function Checkout() {
                           borderRadius: 'var(--radius-sm)',
                           border:
                             selectedAddressId === addr.id
-                              ? '2px solid var(--accent-primary)'
-                              : '1px solid var(--border-light)',
+                              ? '2px solid var(--color-primary)'
+                              : '1px solid var(--border-color)',
                           backgroundColor:
-                            selectedAddressId === addr.id ? 'var(--accent-soft)' : 'var(--bg-page)',
+                            selectedAddressId === addr.id
+                              ? 'var(--accent-soft)'
+                              : 'var(--bg-surface)',
                           cursor: 'pointer'
                         }}
                       >
@@ -282,14 +367,13 @@ export default function Checkout() {
                           name="savedAddress"
                           checked={selectedAddressId === addr.id}
                           onChange={() => setSelectedAddressId(addr.id)}
-                          style={{ marginTop: 4, accentColor: 'var(--accent-primary)' }}
+                          style={{ marginTop: 4, accentColor: 'var(--color-primary)' }}
                         />
                         <div style={{ fontSize: '0.88rem' }}>
-                          <div style={{ fontWeight: 700 }}>
-                            {addr.fullName}{' '}
-                            <span className="badge badge-dark" style={{ marginLeft: 6 }}>
-                              {addr.label || 'Saved'}
-                            </span>
+                          <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span>{addr.fullName}</span>
+                            <span className="badge badge-dark">{addr.label || 'Saved'}</span>
+                            {addr.isDefault && <span className="badge badge-accent">Default</span>}
                           </div>
                           <div style={{ color: 'var(--text-secondary)', marginTop: 2 }}>
                             {addr.street}, {addr.city}, {addr.state} {addr.postalCode}, {addr.country}
@@ -308,8 +392,8 @@ export default function Checkout() {
                         borderRadius: 'var(--radius-sm)',
                         border:
                           selectedAddressId === 'new'
-                            ? '2px solid var(--accent-primary)'
-                            : '1px solid var(--border-light)',
+                            ? '2px solid var(--color-primary)'
+                            : '1px solid var(--border-color)',
                         cursor: 'pointer',
                         fontWeight: 600,
                         fontSize: '0.9rem'
@@ -320,7 +404,7 @@ export default function Checkout() {
                         name="savedAddress"
                         checked={selectedAddressId === 'new'}
                         onChange={() => setSelectedAddressId('new')}
-                        style={{ accentColor: 'var(--accent-primary)' }}
+                        style={{ accentColor: 'var(--color-primary)' }}
                       />
                       <span>+ Deliver to a new address</span>
                     </label>
@@ -328,7 +412,7 @@ export default function Checkout() {
                 )}
 
                 {(selectedAddressId === 'new' || addresses.length === 0) && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                  <div className="checkout-addr-grid">
                     <div className="form-group">
                       <label className="form-label">Full Name</label>
                       <input
@@ -339,7 +423,9 @@ export default function Checkout() {
                         }
                         placeholder="Jane Doe"
                       />
-                      {formErrors.fullName && <span className="form-error">{formErrors.fullName}</span>}
+                      {formErrors.fullName && (
+                        <span className="form-error">{formErrors.fullName}</span>
+                      )}
                     </div>
 
                     <div className="form-group">
@@ -433,8 +519,16 @@ export default function Checkout() {
 
             {step === 2 && (
               <div>
-                <h2 style={{ fontSize: '1.2rem', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Truck size={18} color="var(--accent-primary)" />
+                <h2
+                  style={{
+                    fontSize: '1.2rem',
+                    marginBottom: 16,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8
+                  }}
+                >
+                  <Truck size={18} color="var(--color-primary)" />
                   <span>2. Review Order Summary</span>
                 </h2>
 
@@ -443,7 +537,8 @@ export default function Checkout() {
                     style={{
                       padding: 14,
                       borderRadius: 'var(--radius-sm)',
-                      backgroundColor: 'var(--bg-subtle)',
+                      backgroundColor: 'var(--bg-secondary)',
+                      border: '1px solid var(--border-color)',
                       marginBottom: 18,
                       fontSize: '0.88rem'
                     }}
@@ -467,20 +562,24 @@ export default function Checkout() {
                         alignItems: 'center',
                         gap: 14,
                         paddingBottom: 12,
-                        borderBottom: '1px solid var(--border-light)'
+                        borderBottom: '1px solid var(--border-color)'
                       }}
                     >
                       <img
                         src={item.thumbnail}
-                        alt={item.name}
+                        alt={item.title || item.name}
+                        onError={handleProductImageError}
                         style={{ width: 58, height: 58, borderRadius: 8, objectFit: 'cover' }}
                       />
                       <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{item.name}</div>
+                        <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>
+                          {item.title || item.name}
+                        </div>
                         <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
                           Qty: {item.quantity}
                           {item.selectedSize ? ` · Size: ${item.selectedSize}` : ''}
                           {item.selectedColor ? ` · ${item.selectedColor}` : ''}
+                          {item.selectedStorage ? ` · ${item.selectedStorage}` : ''}
                         </div>
                       </div>
                       <div style={{ fontWeight: 700 }}>{formatPrice(item.price * item.quantity)}</div>
@@ -489,19 +588,11 @@ export default function Checkout() {
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 22 }}>
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={() => setStep(1)}
-                  >
+                  <button type="button" className="btn btn-outline" onClick={() => setStep(1)}>
                     <ArrowLeft size={16} />
                     <span>Back</span>
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => setStep(3)}
-                  >
+                  <button type="button" className="btn btn-primary" onClick={() => setStep(3)}>
                     <span>Continue to Payment</span>
                     <ArrowRight size={16} />
                   </button>
@@ -511,27 +602,24 @@ export default function Checkout() {
 
             {step === 3 && (
               <div>
-                <h2 style={{ fontSize: '1.2rem', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <CreditCard size={18} color="var(--accent-primary)" />
+                <h2
+                  style={{
+                    fontSize: '1.2rem',
+                    marginBottom: 14,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8
+                  }}
+                >
+                  <CreditCard size={18} color="var(--color-primary)" />
                   <span>3. Select Payment Method (Demo)</span>
                 </h2>
 
-                <div
-                  style={{
-                    padding: '10px 14px',
-                    borderRadius: 'var(--radius-sm)',
-                    backgroundColor: 'var(--accent-soft)',
-                    border: '1px solid var(--accent-border)',
-                    fontSize: '0.8rem',
-                    display: 'flex',
-                    gap: 8,
-                    marginBottom: 18
-                  }}
-                >
-                  <Info size={16} color="var(--accent-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
+                <div className="demo-info-strip" style={{ marginBottom: 18 }}>
+                  <Info size={16} color="var(--color-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
                   <span>
-                    This is a simulated checkout flow. No real credit card or payment gateway
-                    transaction takes place.
+                    <strong>Simulated Demo Payment:</strong> No real payment gateway runs and no
+                    card numbers, CVV, or banking details are collected or stored.
                   </span>
                 </div>
 
@@ -545,8 +633,10 @@ export default function Checkout() {
                       borderRadius: 'var(--radius-sm)',
                       border:
                         paymentMethod === 'cod'
-                          ? '2px solid var(--accent-primary)'
-                          : '1px solid var(--border-light)',
+                          ? '2px solid var(--color-primary)'
+                          : '1px solid var(--border-color)',
+                      backgroundColor:
+                        paymentMethod === 'cod' ? 'var(--accent-soft)' : 'var(--bg-surface)',
                       cursor: 'pointer'
                     }}
                   >
@@ -555,12 +645,12 @@ export default function Checkout() {
                       name="payment"
                       checked={paymentMethod === 'cod'}
                       onChange={() => setPaymentMethod('cod')}
-                      style={{ accentColor: 'var(--accent-primary)' }}
+                      style={{ accentColor: 'var(--color-primary)' }}
                     />
                     <div>
-                      <div style={{ fontWeight: 700 }}>Cash on Delivery (COD)</div>
+                      <div style={{ fontWeight: 700 }}>Cash on Delivery (Demo)</div>
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                        Pay when your package arrives at your doorstep.
+                        Simulated pay-on-delivery confirmation.
                       </div>
                     </div>
                   </label>
@@ -568,14 +658,16 @@ export default function Checkout() {
                   <label
                     style={{
                       display: 'flex',
-                      alignItems: 'flex-start',
+                      alignItems: 'center',
                       gap: 12,
                       padding: 16,
                       borderRadius: 'var(--radius-sm)',
                       border:
                         paymentMethod === 'card'
-                          ? '2px solid var(--accent-primary)'
-                          : '1px solid var(--border-light)',
+                          ? '2px solid var(--color-primary)'
+                          : '1px solid var(--border-color)',
+                      backgroundColor:
+                        paymentMethod === 'card' ? 'var(--accent-soft)' : 'var(--bg-surface)',
                       cursor: 'pointer'
                     }}
                   >
@@ -584,27 +676,13 @@ export default function Checkout() {
                       name="payment"
                       checked={paymentMethod === 'card'}
                       onChange={() => setPaymentMethod('card')}
-                      style={{ marginTop: 4, accentColor: 'var(--accent-primary)' }}
+                      style={{ accentColor: 'var(--color-primary)' }}
                     />
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 700 }}>Demo Card Payment</div>
+                    <div>
+                      <div style={{ fontWeight: 700 }}>Simulated Demo Card</div>
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                        Simulated instant authorization (for testing only).
+                        Instant demo authorization without entering sensitive card numbers or CVV.
                       </div>
-                      {paymentMethod === 'card' && (
-                        <div style={{ marginTop: 10, maxWidth: 220 }}>
-                          <label className="form-label" style={{ fontSize: '0.76rem' }}>
-                            Demo Last 4 Digits
-                          </label>
-                          <input
-                            type="text"
-                            maxLength={4}
-                            className="form-input"
-                            value={demoCardLast4}
-                            onChange={(e) => setDemoCardLast4(e.target.value.replace(/\D/g, ''))}
-                          />
-                        </div>
-                      )}
                     </div>
                   </label>
 
@@ -617,8 +695,10 @@ export default function Checkout() {
                       borderRadius: 'var(--radius-sm)',
                       border:
                         paymentMethod === 'wallet'
-                          ? '2px solid var(--accent-primary)'
-                          : '1px solid var(--border-light)',
+                          ? '2px solid var(--color-primary)'
+                          : '1px solid var(--border-color)',
+                      backgroundColor:
+                        paymentMethod === 'wallet' ? 'var(--accent-soft)' : 'var(--bg-surface)',
                       cursor: 'pointer'
                     }}
                   >
@@ -627,10 +707,10 @@ export default function Checkout() {
                       name="payment"
                       checked={paymentMethod === 'wallet'}
                       onChange={() => setPaymentMethod('wallet')}
-                      style={{ accentColor: 'var(--accent-primary)' }}
+                      style={{ accentColor: 'var(--color-primary)' }}
                     />
                     <div>
-                      <div style={{ fontWeight: 700 }}>Demo Instant Wallet / UPI</div>
+                      <div style={{ fontWeight: 700 }}>Simulated Instant Wallet (Demo)</div>
                       <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
                         One-click simulated wallet confirmation.
                       </div>
@@ -638,12 +718,16 @@ export default function Checkout() {
                   </label>
                 </div>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 24 }}>
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={() => setStep(2)}
-                  >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    marginTop: 24,
+                    gap: 12,
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  <button type="button" className="btn btn-outline" onClick={() => setStep(2)}>
                     <ArrowLeft size={16} />
                     <span>Back</span>
                   </button>
@@ -660,29 +744,85 @@ export default function Checkout() {
             )}
           </div>
 
-          {/* Right Summary Sidebar */}
+          {/* Right Summary Sidebar with Coupon Input */}
           <aside className="surface-card">
             <h3 style={{ fontSize: '1.08rem', marginBottom: 14 }}>
               Bag ({cartItems.reduce((s, i) => s + i.quantity, 0)} items)
             </h3>
+
+            <form onSubmit={handleApplyCoupon} style={{ marginBottom: 16 }}>
+              <label className="form-label" htmlFor="checkout-coupon">
+                Demo Coupon Code
+              </label>
+              <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                <input
+                  id="checkout-coupon"
+                  type="text"
+                  className="form-input"
+                  placeholder="NEXORA15 / WELCOME10"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value)}
+                />
+                <button type="submit" className="btn btn-outline btn-sm">
+                  Apply
+                </button>
+              </div>
+              {couponFeedback && (
+                <div className="form-error" style={{ marginTop: 6 }}>
+                  {couponFeedback}
+                </div>
+              )}
+              {totals.appliedCoupon && (
+                <div
+                  className="badge badge-purple"
+                  style={{ marginTop: 8, padding: '6px 10px', gap: 8 }}
+                >
+                  <Tag size={13} />
+                  <span>
+                    {totals.appliedCoupon.code} ({totals.appliedCoupon.label})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={removeCoupon}
+                    aria-label="Remove coupon"
+                    style={{ display: 'inline-flex' }}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
+              {!couponCode && (
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6 }}>
+                  Try <strong>WELCOME10</strong>, <strong>NEXORA15</strong> ($50+), or{' '}
+                  <strong>PURPLE25</strong> ($250+)
+                </div>
+              )}
+            </form>
+
             <div className="summary-line">
               <span>Subtotal</span>
               <span>{formatPrice(totals.subtotal)}</span>
             </div>
+            {totals.productSavings > 0 && (
+              <div className="summary-line" style={{ color: 'var(--color-secondary)' }}>
+                <span>Catalog Savings</span>
+                <span>-{formatPrice(totals.productSavings)}</span>
+              </div>
+            )}
             {totals.couponDiscount > 0 && (
-              <div className="summary-line" style={{ color: 'var(--accent-primary)' }}>
-                <span>Promo Discount</span>
+              <div className="summary-line" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>
+                <span>Promo Discount ({totals.appliedCoupon?.code})</span>
                 <span>-{formatPrice(totals.couponDiscount)}</span>
               </div>
             )}
             <div className="summary-line">
               <span>Delivery</span>
-              <span>
+              <span style={{ fontWeight: 600, color: totals.deliveryCharge === 0 ? 'var(--color-secondary)' : 'inherit' }}>
                 {totals.deliveryCharge === 0 ? 'FREE' : formatPrice(totals.deliveryCharge)}
               </span>
             </div>
             <div className="summary-total">
-              <span>Total</span>
+              <span>Order Total</span>
               <span>{formatPrice(totals.total)}</span>
             </div>
           </aside>

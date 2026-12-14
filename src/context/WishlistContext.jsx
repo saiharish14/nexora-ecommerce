@@ -13,16 +13,18 @@ export function WishlistProvider({ children }) {
     setStoredJSON(WISHLIST_KEY, wishlistItems);
   }, [wishlistItems]);
 
-  const isWishlisted = (productId) => wishlistItems.some((item) => item.id === productId);
+  const isWishlisted = (productId) =>
+    wishlistItems.some((item) => String(item.id) === String(productId));
 
   const addToWishlist = (product) => {
     if (isWishlisted(product.id)) return;
-    setWishlistItems((prev) => [...prev, product]);
-    showToast(`Saved "${product.name}" to wishlist.`, 'success');
+    const title = product.title || product.name;
+    setWishlistItems((prev) => [...prev, { ...product, id: String(product.id), title, name: title }]);
+    showToast(`Saved "${title}" to wishlist.`, 'success');
   };
 
   const removeFromWishlist = (productId) => {
-    setWishlistItems((prev) => prev.filter((item) => item.id !== productId));
+    setWishlistItems((prev) => prev.filter((item) => String(item.id) !== String(productId)));
     showToast('Removed from wishlist.', 'info');
   };
 

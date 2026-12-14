@@ -1,12 +1,15 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, Info, UserPlus } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Eye, EyeOff, Info, ShoppingBag, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { categories } from '../data/categories';
 
 export default function Register() {
-  const { registerDemoUser } = useAuth();
+  const { isAuthenticated, registerDemoUser } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || '/profile';
+  const checkoutAuthRequired = Boolean(location.state?.checkoutAuthRequired);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -19,6 +22,12 @@ export default function Register() {
   const [errors, setErrors] = useState({});
   const [authError, setAuthError] = useState('');
 
+  useEffect(() => {
+    if (isAuthenticated) {
+      navigate(redirectTo, { replace: true });
+    }
+  }, [isAuthenticated, navigate, redirectTo]);
+
   const validate = () => {
     const next = {};
     if (!fullName.trim() || fullName.trim().length < 2) {
@@ -26,6 +35,9 @@ export default function Register() {
     }
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       next.email = 'Please enter a valid email address.';
+    }
+    if (phone.trim() && phone.trim().replace(/\D/g, '').length < 7) {
+      next.phone = 'Please enter a valid phone number or leave blank.';
     }
     if (!password || password.length < 6) {
       next.password = 'Password must be at least 6 characters.';
@@ -47,7 +59,7 @@ export default function Register() {
       setAuthError(res.error);
       return;
     }
-    navigate('/profile');
+    navigate(redirectTo, { replace: true });
   };
 
   return (
@@ -56,20 +68,30 @@ export default function Register() {
         <div style={{ textAlign: 'center', marginBottom: 22 }}>
           <span className="badge badge-purple">
             <UserPlus size={12} />
-            <span>New Profile Setup</span>
+            <span>Demo Account Registration</span>
           </span>
-          <h1 style={{ fontSize: '1.65rem', marginTop: 10 }}>Create your Nexora Store account</h1>
+          <h1 style={{ fontSize: '1.65rem', marginTop: 10 }}>Create your Nexora profile</h1>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginTop: 4 }}>
-            Set up a fresh profile for wishlists, addresses, and fast checkout.
+            Set up a local demo profile for delivery addresses, checkout, and order tracking.
           </p>
         </div>
+
+        {checkoutAuthRequired && (
+          <div className="auth-checkout-banner">
+            <ShoppingBag size={17} color="var(--color-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <strong>Complete your checkout:</strong> Create your demo profile below and you&apos;ll
+              be returned straight to checkout with your cart preserved.
+            </div>
+          </div>
+        )}
 
         <div
           style={{
             padding: '10px 12px',
             borderRadius: 'var(--radius-sm)',
-            backgroundColor: 'var(--accent-soft)',
-            border: '1px solid var(--accent-border)',
+            backgroundColor: 'var(--bg-secondary)',
+            border: '1px solid var(--border-color)',
             fontSize: '0.79rem',
             marginBottom: 18,
             display: 'flex',
@@ -77,10 +99,10 @@ export default function Register() {
             alignItems: 'flex-start'
           }}
         >
-          <Info size={15} color="var(--accent-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
+          <Info size={15} color="var(--color-primary)" style={{ flexShrink: 0, marginTop: 2 }} />
           <span>
-            <strong>Demo Account Only:</strong> Profile data is saved locally in your browser via
-            LocalStorage for demonstration purposes.
+            <strong>Demo Account Only:</strong> Profile data is saved locally in this browser via
+            LocalStorage (not a secure production backend). Raw passwords are never stored.
           </span>
         </div>
 
@@ -138,16 +160,17 @@ export default function Register() {
             <input
               id="reg-phone"
               type="tel"
-              className="form-input"
+              className={`form-input ${errors.phone ? 'is-error' : ''}`}
               placeholder="+1 (555) 000-0000"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
+            {errors.phone && <span className="form-error">{errors.phone}</span>}
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="reg-pref">
-              Favorite Shopping Category
+              Favorite Shopping Department
             </label>
             <select
               id="reg-pref"
@@ -155,7 +178,7 @@ export default function Register() {
               value={preferredCategory}
               onChange={(e) => setPreferredCategory(e.target.value)}
             >
-              <option value="All">All Categories</option>
+              <option value="All">All Departments</option>
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.name}>
                   {cat.name}
@@ -217,13 +240,17 @@ export default function Register() {
           </div>
 
           <button type="submit" className="btn btn-primary btn-lg btn-full">
-            Create Profile
+            Create Demo Profile
           </button>
         </form>
 
         <p style={{ textAlign: 'center', marginTop: 20, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
           Already have an account?{' '}
-          <Link to="/login" style={{ color: 'var(--accent-primary)', fontWeight: 700 }}>
+          <Link
+            to="/login"
+            state={location.state}
+            style={{ color: 'var(--color-primary)', fontWeight: 700 }}
+          >
             Sign in
           </Link>
         </p>
