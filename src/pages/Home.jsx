@@ -8,6 +8,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Truck
 } from 'lucide-react';
 import HeroBanner from '../components/HeroBanner';
@@ -16,11 +17,16 @@ import ProductCard from '../components/ProductCard';
 import QuickViewModal from '../components/QuickViewModal';
 import RatingStars from '../components/RatingStars';
 import SkeletonCard from '../components/SkeletonCard';
-import { categories, featuredBrands } from '../data/categories';
+import { featuredBrands } from '../data/categories';
 import { useCatalog } from '../context/CatalogContext';
 import { useAuth } from '../context/AuthContext';
+import { useWishlist } from '../context/WishlistContext';
 import { useToast } from '../context/ToastContext';
 import { getStoredJSON, setStoredJSON } from '../utils/helpers';
+import {
+  getBudgetRecommendations,
+  getSmartRecommendations
+} from '../utils/recommendationEngine';
 
 const TESTIMONIALS = [
   {
@@ -47,11 +53,22 @@ const TESTIMONIALS = [
 ];
 
 export default function Home() {
-  const { products, loading, fromFallback, error, reloadCatalog } = useCatalog();
-  const { recentlyViewed } = useAuth();
+  const {
+    products,
+    categories,
+    loading,
+    fromFallback,
+    error,
+    reloadCatalog,
+    searchHistory,
+    clearSearchHistory
+  } = useCatalog();
+  const { recentlyViewed, clearRecentlyViewed } = useAuth();
+  const { wishlistItems } = useWishlist();
   const { showToast } = useToast();
 
   const [quickViewProduct, setQuickViewProduct] = useState(null);
+  const [selectedBudget, setSelectedBudget] = useState(100);
   const [copiedCode, setCopiedCode] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [subscribed, setSubscribed] = useState(() =>
@@ -85,6 +102,28 @@ export default function Home() {
     () => products.filter((p) => p.isNewArrival).slice(0, 8),
     [products]
   );
+
+  const personalizedRecs = useMemo(
+    () =>
+      getSmartRecommendations({
+        products,
+        recentlyViewed,
+        wishlistItems,
+        searchHistory,
+        limit: 4
+      }),
+    [products, recentlyViewed, wishlistItems, searchHistory]
+  );
+
+  const budgetRecs = useMemo(
+    () => getBudgetRecommendations(products, selectedBudget, 4),
+    [products, selectedBudget]
+  );
+
+  const handleClearLocalBrowsing = () => {
+    clearRecentlyViewed();
+    clearSearchHistory();
+  };
 
   const handleCopyCode = () => {
     navigator.clipboard?.writeText('NEXORA15').catch(() => {});
@@ -408,10 +447,20 @@ export default function Home() {
                 <div className="section-eyebrow">Pick Up Where You Left Off</div>
                 <h2 className="section-title">Recently Viewed</h2>
               </div>
-              <Link to="/products" className="btn btn-outline btn-sm">
-                <span>Continue Exploring</span>
-                <ArrowRight size={15} />
-              </Link>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={handleClearLocalBrowsing}
+                >
+                  <Trash2 size={14} />
+                  <span>Clear Browsing History</span>
+                </button>
+                <Link to="/products" className="btn btn-outline btn-sm">
+                  <span>Continue Exploring</span>
+                  <ArrowRight size={15} />
+                </Link>
+              </div>
             </div>
 
             <div className="products-grid">
@@ -426,6 +475,86 @@ export default function Home() {
           </div>
         </section>
       )}
+
+      {/* Smart Personalized Recommendations */}
+      {personalizedRecs.items.length > 0 && (
+        <section className="section">
+          <div className="container">
+            <div className="section-header">
+              <div>
+                <div className="section-eyebrow">
+                  {personalizedRecs.hasPersonalSignals ? 'Tailored to Your Activity' : 'Smart Catalog Picks'}
+                </div>
+                <h2 className="section-title">Recommended For You</h2>
+                <p className="section-subtitle">{personalizedRecs.basisLabel}</p>
+              </div>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                {(recentlyViewed.length > 0 || searchHistory.length > 0) && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={handleClearLocalBrowsing}
+                  >
+                    <Trash2 size={14} />
+                    <span>Clear History</span>
+                  </button>
+                )}
+                <Link to="/products?sort=recommended" className="btn btn-outline btn-sm">
+                  <span>Explore More</span>
+                  <ArrowRight size={15} />
+                </Link>
+              </div>
+            </div>
+
+            <div className="products-grid">
+              {personalizedRecs.items.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onQuickView={setQuickViewProduct}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Smart Budget Picks */}
+      <section className="section" style={{ backgroundColor: 'var(--bg-secondary)' }}>
+        <div className="container">
+          <div className="section-header">
+            <div>
+              <div className="section-eyebrow">Budget-Smart Curation</div>
+              <h2 className="section-title">Top Picks Under Your Budget</h2>
+              <p className="section-subtitle">
+                Filter high-rated in-stock picks instantaneously by price ceiling.
+              </p>
+            </div>
+            <div className="subcategory-pills" style={{ marginBottom: 0 }}>
+              {[50, 100, 250].map((cap) => (
+                <button
+                  key={cap}
+                  type="button"
+                  className={`subcategory-pill ${selectedBudget === cap ? 'is-active' : ''}`}
+                  onClick={() => setSelectedBudget(cap)}
+                >
+                  Under ${cap}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="products-grid">
+            {budgetRecs.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                onQuickView={setQuickViewProduct}
+              />
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* Featured Brands */}
       <section className="section">

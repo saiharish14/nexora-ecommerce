@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { getStoredJSON, setStoredJSON } from '../utils/helpers';
 import { useToast } from './ToastContext';
 
@@ -60,6 +60,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const [user, setUser] = useState(() => getStoredJSON(USER_KEY, null));
+  const [usersDb, setUsersDb] = useState(() => getStoredJSON(USERS_DB_KEY, []));
   const [ordersByUser, setOrdersByUser] = useState(() => getStoredJSON(ORDERS_BY_USER_KEY, {}));
   const [addressesByUser, setAddressesByUser] = useState(() =>
     getStoredJSON(ADDRESSES_BY_USER_KEY, {})
@@ -106,10 +107,12 @@ export function AuthProvider({ children }) {
       isDemoAccount: true
     };
 
-    setStoredJSON(USERS_DB_KEY, [
+    const updatedDb = [
       ...db,
       { ...newUser, verifier: createDemoVerifier(password, newUser.id) }
-    ]);
+    ];
+    setStoredJSON(USERS_DB_KEY, updatedDb);
+    setUsersDb(updatedDb);
     setUser(newUser);
     showToast(`Welcome to Nexora, ${newUser.fullName}!`, 'success');
     return { ok: true, user: newUser };
@@ -174,10 +177,11 @@ export function AuthProvider({ children }) {
 
     const updated = { ...user, ...updates, email: nextEmail };
     setUser(updated);
-    setStoredJSON(
-      USERS_DB_KEY,
-      db.map((u) => (u.id === updated.id ? { ...u, ...updates, email: nextEmail } : u))
+    const updatedDb = db.map((u) =>
+      u.id === updated.id ? { ...u, ...updates, email: nextEmail } : u
     );
+    setStoredJSON(USERS_DB_KEY, updatedDb);
+    setUsersDb(updatedDb);
     showToast('Profile information updated.', 'success');
     return { ok: true, user: updated };
   };
@@ -347,6 +351,135 @@ export function AuthProvider({ children }) {
     });
   };
 
+  const clearRecentlyViewed = () => {
+    setRecentlyViewed([]);
+    showToast('Browsing history cleared.', 'info');
+  };
+
+  // Sanitized Admin Customer & Order Views (never expose verifier/password)
+  const allCustomers = useMemo(() => {
+    return usersDb.map((u) => {
+      const userOrders = ordersByUser[u.id] || [];
+      const totalSpent = userOrders
+        .filter((o) => !o.cancellation && o.trackingStage !== 'Cancelled')
+        .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+      return {
+        id: u.id,
+        fullName: u.fullName,
+        email: u.email,
+        phone: u.phone || '',
+        preferredCategory: u.preferredCategory || 'All',
+        joinedAt: u.joinedAt,
+        orderCount: userOrders.length,
+        totalSpent: Number(totalSpent.toFixed(2)),
+        orders: userOrders
+      };
+    });
+  }, [usersDb, ordersByUser]);
+
+  const allOrders = useMemo(() => {
+    const customerMap = {};
+    usersDb.forEach((u) => {
+      customerMap[u.id] = { fullName: u.fullName, email: u.email };
+    });
+
+    const list = [];
+    Object.entries(ordersByUser).forEach(([uid, userOrders]) => {
+      (userOrders || []).forEach((order) => {
+        const cust = customerMap[uid] || {
+          fullName: order.shippingAddress?.fullName || 'Demo Customer',
+          email: 'demo-customer@nexora.local'
+        };
+        list.push({
+          ...order,
+          userId: uid,
+          customerName: cust.fullName,
+          customerEmail: cust.email
+        });
+      });
+    });
+
+    return list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [ordersByUser, usersDb]);
+
+  const adminUpdateOrderStatus = (targetUserId, orderId, nextStage) => {
+    const now = new Date().toISOString();
+    const targetIdx = TRACKING_STAGES.indexOf(nextStage);
+    if (targetIdx === -1) return;
+
+    setOrdersByUser((prev) => {
+      const list = prev[targetUserId] || [];
+      return {
+        ...prev,
+        [targetUserId]: list.map((order) => {
+          if (order.id !== orderId) return order;
+          const existingHistory = Array.isArray(order.trackingHistory)
+            ? [...order.trackingHistory]
+            : [];
+          TRACKING_STAGES.slice(0, targetIdx + 1).forEach((st) => {
+            if (!existingHistory.some((h) => h.stage === st)) {
+              existingHistory.push({ stage: st, timestamp: now });
+            }
+          });
+          return {
+            ...order,
+            trackingStage: nextStage,
+            status: `${nextStage} (Demo)`,
+            cancellation: null,
+            trackingHistory: existingHistory
+          };
+        })
+      };
+    });
+    showToast(`Order ${orderId} updated to ${nextStage} (Demo).`, 'success');
+  };
+
+  const adminCancelOrder = (targetUserId, orderId, reason = 'Cancelled by store admin') => {
+    const now = new Date().toISOString();
+    setOrdersByUser((prev) => {
+      const list = prev[targetUserId] || [];
+      return {
+        ...prev,
+        [targetUserId]: list.map((order) =>
+          order.id === orderId
+            ? {
+                ...order,
+                trackingStage: 'Cancelled',
+                status: 'Cancelled (Demo)',
+                cancellation: {
+                  reason: reason.trim() || 'Cancelled by store admin',
+                  cancelledAt: now
+                }
+              }
+            : order
+        )
+      };
+    });
+    showToast(`Order ${orderId} marked Cancelled (Demo).`, 'info');
+  };
+
+  const adminResolveReturn = (targetUserId, orderId, nextReturnStatus) => {
+    setOrdersByUser((prev) => {
+      const list = prev[targetUserId] || [];
+      return {
+        ...prev,
+        [targetUserId]: list.map((order) => {
+          if (order.id !== orderId || !order.returnRequest) return order;
+          return {
+            ...order,
+            status: nextReturnStatus,
+            returnRequest: {
+              ...order.returnRequest,
+              status: nextReturnStatus,
+              resolvedAt: new Date().toISOString()
+            }
+          };
+        })
+      };
+    });
+    showToast(`Return status for ${orderId} updated to ${nextReturnStatus}.`, 'success');
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -368,7 +501,13 @@ export function AuthProvider({ children }) {
         advanceDemoOrderStatus,
         cancelDemoOrder,
         requestDemoReturn,
-        trackRecentlyViewed
+        trackRecentlyViewed,
+        allCustomers,
+        allOrders,
+        adminUpdateOrderStatus,
+        adminCancelOrder,
+        adminResolveReturn,
+        clearRecentlyViewed
       }}
     >
       {children}

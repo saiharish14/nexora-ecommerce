@@ -16,7 +16,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useCart } from '../context/CartContext';
-import { categories } from '../data/categories';
+import { useCatalog } from '../context/CatalogContext';
 import { formatPrice } from '../utils/helpers';
 import {
   getProductTitle,
@@ -53,6 +53,7 @@ export default function Profile() {
   } = useAuth();
   const { wishlistItems, removeFromWishlist } = useWishlist();
   const { addToCart } = useCart();
+  const { categories } = useCatalog();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('profile');

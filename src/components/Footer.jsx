@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
-import { Facebook, Instagram, Twitter, Youtube } from 'lucide-react';
-import { categories } from '../data/categories';
+import { Facebook, Instagram, Shield, Twitter, Youtube } from 'lucide-react';
+import { useCatalog } from '../context/CatalogContext';
 import nexoraLogo from '../assets/nexora-logo.png';
 
 export default function Footer() {
+  const { categories } = useCatalog();
   return (
     <footer className="footer">
       <div className="container">
@@ -106,6 +107,15 @@ export default function Footer() {
               </li>
               <li>
                 <Link to="/login">Sign In</Link>
+              </li>
+              <li>
+                <Link
+                  to="/admin"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--color-accent)' }}
+                >
+                  <Shield size={13} />
+                  <span>Admin Portal (Demo)</span>
+                </Link>
               </li>
             </ul>
           </div>

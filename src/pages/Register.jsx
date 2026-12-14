@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Info, ShoppingBag, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { categories } from '../data/categories';
+import { useCatalog } from '../context/CatalogContext';
 
 export default function Register() {
   const { isAuthenticated, registerDemoUser } = useAuth();
+  const { categories } = useCatalog();
   const navigate = useNavigate();
   const location = useLocation();
   const redirectTo = location.state?.from || '/profile';

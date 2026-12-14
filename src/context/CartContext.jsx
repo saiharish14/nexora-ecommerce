@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { calculateCartTotals, getStoredJSON, setStoredJSON } from '../utils/helpers';
+import { useCatalog } from './CatalogContext';
 import { useToast } from './ToastContext';
 
 const CartContext = createContext(null);
@@ -9,6 +10,7 @@ const COUPON_KEY = 'nexora_coupon_v1';
 export function CartProvider({ children }) {
   const [cartItems, setCartItems] = useState(() => getStoredJSON(CART_KEY, []));
   const [couponCode, setCouponCode] = useState(() => getStoredJSON(COUPON_KEY, ''));
+  const { coupons } = useCatalog();
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -103,7 +105,7 @@ export function CartProvider({ children }) {
 
   const applyCoupon = (code) => {
     const trimmed = code.trim().toUpperCase();
-    const check = calculateCartTotals(cartItems, trimmed);
+    const check = calculateCartTotals(cartItems, trimmed, coupons);
     if (!trimmed) {
       setCouponCode('');
       return { ok: true, message: 'Coupon removed.' };
@@ -122,8 +124,8 @@ export function CartProvider({ children }) {
   };
 
   const totals = useMemo(
-    () => calculateCartTotals(cartItems, couponCode),
-    [cartItems, couponCode]
+    () => calculateCartTotals(cartItems, couponCode, coupons),
+    [cartItems, couponCode, coupons]
   );
 
   const cartCount = useMemo(

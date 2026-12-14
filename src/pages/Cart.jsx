@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useCatalog } from '../context/CatalogContext';
 import { useToast } from '../context/ToastContext';
 import { formatPrice, FREE_SHIPPING_THRESHOLD } from '../utils/helpers';
 import { handleProductImageError } from '../utils/productHelpers';
@@ -22,6 +23,7 @@ export default function Cart() {
   const [couponInput, setCouponInput] = useState('');
   const [couponFeedback, setCouponFeedback] = useState('');
   const { isAuthenticated } = useAuth();
+  const { coupons } = useCatalog();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -236,8 +238,16 @@ export default function Cart() {
               )}
               {!couponCode && (
                 <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 6 }}>
-                  Available codes: <strong>WELCOME10</strong>, <strong>NEXORA15</strong> ($50+),{' '}
-                  <strong>PURPLE25</strong> ($250+)
+                  Active codes:{' '}
+                  {coupons
+                    .filter((c) => c.isActive !== false)
+                    .slice(0, 3)
+                    .map((c, i) => (
+                      <span key={c.code}>
+                        {i > 0 ? ', ' : ''}
+                        <strong>{c.code}</strong>
+                      </span>
+                    ))}
                 </div>
               )}
             </form>

@@ -38,12 +38,12 @@ import RatingStars from '../components/RatingStars';
 import ProductCard from '../components/ProductCard';
 import QuickViewModal from '../components/QuickViewModal';
 import ProductReviews from '../components/ProductReviews';
-import { categories } from '../data/categories';
+import { getSimilarAndAlternativeProducts } from '../utils/recommendationEngine';
 
 export default function ProductDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { products } = useCatalog();
+  const { products, categories } = useCatalog();
   const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist } = useWishlist();
   const { isCompared, toggleCompare } = useCompare();
@@ -171,6 +171,11 @@ export default function ProductDetails() {
   useEffect(() => {
     setBundleCheckedIds(bundleItems.map((b) => String(b.id)));
   }, [product?.id, bundleItems.length]);
+
+  const similarAlternatives = useMemo(
+    () => getSimilarAndAlternativeProducts(product, products, 4),
+    [product, products]
+  );
 
   if (fetching && !product) {
     return (
@@ -676,6 +681,23 @@ export default function ProductDetails() {
           </div>
           <div className="products-grid">
             {relatedProducts.map((p) => (
+              <ProductCard key={p.id} product={p} onQuickView={setQuickViewProduct} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Similar & Alternative Suggestions */}
+      {similarAlternatives.length > 0 && (
+        <section className="section-sm" style={{ paddingBottom: 24 }}>
+          <div className="section-header">
+            <div>
+              <div className="section-eyebrow">Compare Other Brands &amp; Price Points</div>
+              <h2 className="section-title">Similar &amp; Alternative Picks</h2>
+            </div>
+          </div>
+          <div className="products-grid">
+            {similarAlternatives.map((p) => (
               <ProductCard key={p.id} product={p} onQuickView={setQuickViewProduct} />
             ))}
           </div>

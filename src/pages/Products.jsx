@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RefreshCw, RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import { useCatalog } from '../context/CatalogContext';
-import { categories } from '../data/categories';
 import {
   getProductTitle,
   getSellingPrice,
   resolveDepartmentFilter
 } from '../utils/productHelpers';
+import { scoreSearchRelevance } from '../utils/recommendationEngine';
 import ProductCard from '../components/ProductCard';
 import QuickViewModal from '../components/QuickViewModal';
 import SkeletonCard from '../components/SkeletonCard';
@@ -20,21 +20,21 @@ export default function Products({
   forcedSearchQuery = null,
   customBreadcrumbs = null
 }) {
-  const { products, loading, fromFallback, error, reloadCatalog, addSearchHistory } =
+  const { products, categories, loading, fromFallback, error, reloadCatalog, addSearchHistory } =
     useCatalog();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const rawCategoryParam = forcedCategory || searchParams.get('category') || 'All';
   const resolved = useMemo(
     () => resolveDepartmentFilter(rawCategoryParam, categories),
-    [rawCategoryParam]
+    [rawCategoryParam, categories]
   );
 
   const initialSubcategory = searchParams.get('subcategory') || resolved.subcategory || 'All';
   const initialBrand = searchParams.get('brand') || 'All';
-  const initialSort = searchParams.get('sort') || 'recommended';
   const searchQuery =
     forcedSearchQuery !== null ? forcedSearchQuery : searchParams.get('search') || '';
+  const initialSort = searchParams.get('sort') || (searchQuery ? 'relevance' : 'recommended');
 
   const catalogMaxPrice = useMemo(() => {
     const highest = products.reduce((max, p) => Math.max(max, getSellingPrice(p)), 0);
@@ -61,9 +61,9 @@ export default function Products({
     setSelectedCategory(resolved.department);
     setSelectedSubcategory(searchParams.get('subcategory') || resolved.subcategory || 'All');
     setSelectedBrand(searchParams.get('brand') || 'All');
-    setSortBy(searchParams.get('sort') || 'recommended');
+    setSortBy(searchParams.get('sort') || (searchQuery ? 'relevance' : 'recommended'));
     setCurrentPage(1);
-  }, [resolved.department, resolved.subcategory, searchParams]);
+  }, [resolved.department, resolved.subcategory, searchParams, searchQuery]);
 
   useEffect(() => {
     if (searchQuery.trim()) {
@@ -73,7 +73,7 @@ export default function Products({
 
   const activeDepartmentObj = useMemo(
     () => categories.find((c) => c.name === selectedCategory) || null,
-    [selectedCategory]
+    [selectedCategory, categories]
   );
 
   const availableSubcategories = useMemo(() => {
@@ -105,16 +105,20 @@ export default function Products({
       if (p.rating < minRating) return false;
       if (inStockOnly && (Number(p.stock) || 0) <= 0) return false;
       if (q) {
-        const hay = `${getProductTitle(p)} ${p.brand} ${p.category} ${p.subcategory || ''} ${
-          p.description
-        } ${(p.tags || []).join(' ')}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        if (scoreSearchRelevance(p, q) <= 0) return false;
       }
       return true;
     });
 
     const sorted = [...list];
     switch (sortBy) {
+      case 'relevance':
+        if (q) {
+          sorted.sort((a, b) => scoreSearchRelevance(b, q) - scoreSearchRelevance(a, q));
+        } else {
+          sorted.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+        }
+        break;
       case 'price-asc':
         sorted.sort((a, b) => getSellingPrice(a) - getSellingPrice(b));
         break;
@@ -518,6 +522,7 @@ export default function Products({
                 }}
               >
                 <option value="recommended">Recommended</option>
+                <option value="relevance">Relevance / Best Match</option>
                 <option value="price-asc">Price: Low to High</option>
                 <option value="price-desc">Price: High to Low</option>
                 <option value="top-rated">Highest Rated</option>
@@ -541,13 +546,27 @@ export default function Products({
                   ? `We couldn't find any items matching "${searchQuery}" with your active filters.`
                   : 'Try adjusting your price range, clearing subcategory filters, or resetting all filters.'}
               </p>
-              <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap', marginBottom: 18 }}>
                 <button type="button" className="btn btn-primary" onClick={resetAllFilters}>
                   Clear All Filters
                 </button>
                 <Link to="/products" className="btn btn-outline">
                   Browse All Departments
                 </Link>
+              </div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                Popular departments:{' '}
+                {categories.slice(0, 4).map((c, i) => (
+                  <span key={c.id}>
+                    {i > 0 ? ' · ' : ''}
+                    <Link
+                      to={`/category/${c.slug}`}
+                      style={{ color: 'var(--color-primary)', fontWeight: 600 }}
+                    >
+                      {c.name}
+                    </Link>
+                  </span>
+                ))}
               </div>
             </div>
           ) : (

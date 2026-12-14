@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useCatalog } from '../context/CatalogContext';
 import { useToast } from '../context/ToastContext';
 import { formatPrice, generateDemoOrderId } from '../utils/helpers';
 import { handleProductImageError } from '../utils/productHelpers';
@@ -37,6 +38,7 @@ export default function Checkout() {
     clearCart
   } = useCart();
   const { user, isAuthenticated, addresses, addAddress, placeDemoOrder } = useAuth();
+  const { decrementStockForOrder, recordCouponUsage, coupons } = useCatalog();
   const { showToast } = useToast();
 
   const defaultAddr = addresses.find((a) => a.isDefault) || addresses[0];
@@ -167,6 +169,10 @@ export default function Checkout() {
     });
 
     setConfirmedOrder(order);
+    decrementStockForOrder(cartItems);
+    if (totals.appliedCoupon?.code) {
+      recordCouponUsage(totals.appliedCoupon.code);
+    }
     clearCart();
     setStep(4);
     showToast(`Demo order ${orderId} confirmed!`, 'success');
@@ -793,8 +799,16 @@ export default function Checkout() {
               )}
               {!couponCode && (
                 <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6 }}>
-                  Try <strong>WELCOME10</strong>, <strong>NEXORA15</strong> ($50+), or{' '}
-                  <strong>PURPLE25</strong> ($250+)
+                  Active codes:{' '}
+                  {coupons
+                    .filter((c) => c.isActive !== false)
+                    .slice(0, 3)
+                    .map((c, i) => (
+                      <span key={c.code}>
+                        {i > 0 ? ', ' : ''}
+                        <strong>{c.code}</strong>
+                      </span>
+                    ))}
                 </div>
               )}
             </form>

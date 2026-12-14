@@ -2,11 +2,49 @@ import { formatCurrency } from './formatCurrency';
 
 // Utility helpers for formatting, pricing, storage, and Fetch API catalog enrichment
 
-export const COUPONS = {
-  NEXORA15: { code: 'NEXORA15', discountPercent: 15, label: '15% off storewide', minOrder: 50 },
-  WELCOME10: { code: 'WELCOME10', discountPercent: 10, label: '10% off welcome offer', minOrder: 0 },
-  PURPLE25: { code: 'PURPLE25', discountPercent: 25, label: '25% off orders over $250', minOrder: 250 }
-};
+export const DEFAULT_COUPONS = [
+  {
+    code: 'NEXORA15',
+    discountType: 'percent',
+    discountValue: 15,
+    discountPercent: 15,
+    label: '15% off storewide',
+    minOrder: 50,
+    expiryDate: '2027-12-31',
+    usageLimit: 500,
+    usedCount: 12,
+    isActive: true
+  },
+  {
+    code: 'WELCOME10',
+    discountType: 'percent',
+    discountValue: 10,
+    discountPercent: 10,
+    label: '10% off welcome offer',
+    minOrder: 0,
+    expiryDate: '2027-12-31',
+    usageLimit: 1000,
+    usedCount: 28,
+    isActive: true
+  },
+  {
+    code: 'PURPLE25',
+    discountType: 'percent',
+    discountValue: 25,
+    discountPercent: 25,
+    label: '25% off orders over $250',
+    minOrder: 250,
+    expiryDate: '2027-12-31',
+    usageLimit: 250,
+    usedCount: 6,
+    isActive: true
+  }
+];
+
+export const COUPONS = DEFAULT_COUPONS.reduce((acc, c) => {
+  acc[c.code] = c;
+  return acc;
+}, {});
 
 export const FREE_SHIPPING_THRESHOLD = 100;
 export const STANDARD_SHIPPING_FEE = 9.99;
@@ -30,7 +68,13 @@ export function setStoredJSON(key, value) {
   }
 }
 
-export function calculateCartTotals(items, couponCode = '') {
+export function isCouponExpired(expiryDate) {
+  if (!expiryDate) return false;
+  const today = new Date().toISOString().slice(0, 10);
+  return String(expiryDate) < today;
+}
+
+export function calculateCartTotals(items, couponCode = '', couponCatalog = DEFAULT_COUPONS) {
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const originalSubtotal = items.reduce(
     (sum, item) => sum + (item.originalPrice || item.price) * item.quantity,
@@ -39,17 +83,35 @@ export function calculateCartTotals(items, couponCode = '') {
   const productSavings = Math.max(0, originalSubtotal - subtotal);
 
   const normalizedCode = couponCode.trim().toUpperCase();
-  const coupon = COUPONS[normalizedCode];
+  const list = Array.isArray(couponCatalog)
+    ? couponCatalog
+    : Object.values(couponCatalog || DEFAULT_COUPONS);
+  const coupon = list.find((c) => c.code.toUpperCase() === normalizedCode);
+
   let couponDiscount = 0;
   let couponError = '';
 
   if (normalizedCode) {
     if (!coupon) {
-      couponError = 'Invalid coupon code. Try NEXORA15, WELCOME10, or PURPLE25.';
-    } else if (subtotal < coupon.minOrder) {
+      couponError = 'Invalid coupon code. Check active promo codes and try again.';
+    } else if (coupon.isActive === false) {
+      couponError = `Coupon ${coupon.code} is currently inactive.`;
+    } else if (isCouponExpired(coupon.expiryDate)) {
+      couponError = `Coupon ${coupon.code} expired on ${coupon.expiryDate}.`;
+    } else if (
+      Number(coupon.usageLimit) > 0 &&
+      Number(coupon.usedCount || 0) >= Number(coupon.usageLimit)
+    ) {
+      couponError = `Coupon ${coupon.code} has reached its usage limit.`;
+    } else if (subtotal < (Number(coupon.minOrder) || 0)) {
       couponError = `Requires a minimum subtotal of ${formatPrice(coupon.minOrder)}.`;
     } else {
-      couponDiscount = Number(((subtotal * coupon.discountPercent) / 100).toFixed(2));
+      const value = Number(coupon.discountValue ?? coupon.discountPercent) || 0;
+      if (coupon.discountType === 'fixed') {
+        couponDiscount = Number(Math.min(subtotal, value).toFixed(2));
+      } else {
+        couponDiscount = Number(((subtotal * value) / 100).toFixed(2));
+      }
     }
   }
 

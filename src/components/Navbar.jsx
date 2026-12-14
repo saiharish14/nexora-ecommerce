@@ -14,7 +14,7 @@ import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
 import { useCompare } from '../context/CompareContext';
 import { useAuth } from '../context/AuthContext';
-import { categories } from '../data/categories';
+import { useCatalog } from '../context/CatalogContext';
 import SearchBar from './SearchBar';
 import nexoraLogo from '../assets/nexora-logo.png';
 
@@ -23,6 +23,7 @@ export default function Navbar() {
   const { wishlistCount } = useWishlist();
   const { compareCount } = useCompare();
   const { user, isAuthenticated, logout } = useAuth();
+  const { categories } = useCatalog();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openMenu, setOpenMenu] = useState(null); // 'shop' | 'categories' | null
   const [expandedMobileDept, setExpandedMobileDept] = useState(null);
