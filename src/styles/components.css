@@ -59,10 +59,11 @@
   gap: 10px;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.4rem;
+  font-size: 1.24rem;
   letter-spacing: -0.03em;
   color: var(--text-primary);
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .brand-logo-img {

@@ -578,7 +578,7 @@ export default function ProductDetails() {
                 <span>
                   {product.specifications?.Warranty ||
                     product.specs?.Warranty ||
-                    '1 Year Nexora Store Protection'}
+                    '1 Year Nexora Collective Protection'}
                 </span>
               </div>
             </div>

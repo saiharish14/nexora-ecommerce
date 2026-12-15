@@ -85,7 +85,7 @@ export default function Profile() {
           <div className="empty-state-icon">
             <User size={28} />
           </div>
-          <h3>Sign in to view your Nexora demo profile</h3>
+          <h3>Sign in to view your Nexora Collective demo profile</h3>
           <p>
             Create a local demo profile or sign in to manage your personal details, saved delivery
             addresses, wishlist, and order tracking.

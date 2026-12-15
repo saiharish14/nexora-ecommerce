@@ -114,7 +114,7 @@ export function AuthProvider({ children }) {
     setStoredJSON(USERS_DB_KEY, updatedDb);
     setUsersDb(updatedDb);
     setUser(newUser);
-    showToast(`Welcome to Nexora, ${newUser.fullName}!`, 'success');
+    showToast(`Welcome to Nexora Collective, ${newUser.fullName}!`, 'success');
     return { ok: true, user: newUser };
   };
 
@@ -153,7 +153,7 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     setUser(null);
-    showToast('Signed out of your Nexora demo session.', 'info');
+    showToast('Signed out of your Nexora Collective demo session.', 'info');
   };
 
   const resetToNewProfile = () => {

@@ -25,7 +25,7 @@ const CHAT_STORAGE_KEY = 'nexora_assistant_chat_v1';
 const INITIAL_MESSAGE = {
   id: 'welcome-msg',
   sender: 'assistant',
-  text: 'Welcome to Nexora! I am a rule-based demo shopping assistant. Ask me for product recommendations by category, brand, or budget — such as "Laptops under $1500" or "Kitchen appliances under $200".',
+  text: 'Welcome to Nexora Collective! I am a rule-based demo shopping assistant. Ask me for product recommendations by category, brand, or budget — such as "Laptops under $1500" or "Kitchen appliances under $200".',
   products: [],
   followUps: ['Laptops under $1500', 'Kitchen appliances', 'Best deals under $100', 'Top rated skincare']
 };
@@ -110,7 +110,7 @@ export default function ShoppingAssistant() {
           className="assistant-fab"
           style={{ bottom: bottomOffset }}
           onClick={() => setOpen(true)}
-          aria-label="Open Nexora Demo Shopping Assistant"
+          aria-label="Open Nexora Collective Demo Shopping Assistant"
         >
           <MessageSquare size={18} />
           <span>Shopping Assistant</span>
@@ -123,7 +123,7 @@ export default function ShoppingAssistant() {
           className="assistant-panel"
           style={{ bottom: bottomOffset }}
           role="dialog"
-          aria-label="Nexora Demo Shopping Assistant"
+          aria-label="Nexora Collective Demo Shopping Assistant"
         >
           <div className="assistant-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -132,7 +132,7 @@ export default function ShoppingAssistant() {
               </div>
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                  <strong style={{ fontSize: '0.94rem', color: '#fff' }}>Nexora Assistant</strong>
+                  <strong style={{ fontSize: '0.94rem', color: '#fff' }}>Nexora Collective</strong>
                   <span className="assistant-demo-pill">Rule-Based Demo</span>
                 </div>
                 <div style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.75)' }}>

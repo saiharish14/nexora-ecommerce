@@ -51,8 +51,8 @@ export default function AdminLayout() {
       <aside className={`admin-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
         <div className="admin-sidebar-brand">
           <Link to="/admin" className="brand-logo" style={{ color: '#fff' }}>
-            <img src={nexoraLogo} alt="Nexora" className="brand-logo-img" />
-            <span>Nexora Admin</span>
+            <img src={nexoraLogo} alt="Nexora Collective" className="brand-logo-img" />
+            <span>Nexora Collective</span>
           </Link>
           <button
             type="button"
@@ -110,7 +110,7 @@ export default function AdminLayout() {
             </button>
             <div>
               <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--color-primary)' }}>
-                Nexora Store Operations
+                Nexora Collective Operations
               </div>
               <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                 Frontend-only Demo Admin Portal · Browser-local persistence

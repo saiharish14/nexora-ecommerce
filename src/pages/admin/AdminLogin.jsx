@@ -53,8 +53,8 @@ export default function AdminLogin() {
       <div className="auth-card" style={{ maxWidth: 480 }}>
         <div style={{ textAlign: 'center', marginBottom: 20 }}>
           <Link to="/" className="brand-logo" style={{ justifyContent: 'center', marginBottom: 12 }}>
-            <img src={nexoraLogo} alt="Nexora" className="brand-logo-img" />
-            <span>Nexora</span>
+            <img src={nexoraLogo} alt="Nexora Collective" className="brand-logo-img" />
+            <span>Nexora Collective</span>
           </Link>
           <span className="badge badge-accent">
             <ShieldCheck size={13} />

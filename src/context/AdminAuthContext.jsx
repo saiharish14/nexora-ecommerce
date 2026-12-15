@@ -35,14 +35,14 @@ export function AdminAuthProvider({ children }) {
 
     const session = {
       id: 'admin-nexora',
-      name: 'Nexora Store Manager',
+      name: 'Nexora Collective Manager',
       email: DEMO_ADMIN_CREDENTIALS.email,
       role: 'Demo Store Admin',
       signedInAt: new Date().toISOString()
     };
 
     setAdminUser(session);
-    showToast('Signed in to Nexora Admin Portal (Demo).', 'success');
+    showToast('Signed in to Nexora Collective Admin Portal (Demo).', 'success');
     return { ok: true, admin: session };
   };
 

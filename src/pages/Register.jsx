@@ -71,7 +71,7 @@ export default function Register() {
             <UserPlus size={12} />
             <span>Demo Account Registration</span>
           </span>
-          <h1 style={{ fontSize: '1.65rem', marginTop: 10 }}>Create your Nexora profile</h1>
+          <h1 style={{ fontSize: '1.65rem', marginTop: 10 }}>Create your Nexora Collective profile</h1>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginTop: 4 }}>
             Set up a local demo profile for delivery addresses, checkout, and order tracking.
           </p>

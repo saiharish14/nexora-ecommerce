@@ -11,8 +11,8 @@ export default function Footer() {
         <div className="footer-grid">
           <div>
             <Link to="/" className="brand-logo" style={{ color: '#fff' }}>
-              <img src={nexoraLogo} alt="Nexora Store" className="brand-logo-img" />
-              <span>Nexora</span>
+              <img src={nexoraLogo} alt="Nexora Collective" className="brand-logo-img" />
+              <span>Nexora Collective</span>
             </Link>
             <p className="footer-brand-desc">
               <strong>Discover More. Shop Better.</strong> A curated multi-category shopping
@@ -122,8 +122,8 @@ export default function Footer() {
         </div>
 
         <div className="footer-bottom">
-          <span>&copy; {new Date().getFullYear()} Nexora Store. Discover More. Shop Better.</span>
-          <span>Nexora 2.0 · Client-side storefront powered by DummyJSON &amp; curated catalog</span>
+          <span>&copy; {new Date().getFullYear()} Nexora Collective. Discover More. Shop Better.</span>
+          <span>Nexora Collective · Client-side storefront powered by DummyJSON &amp; curated catalog</span>
         </div>
       </div>
     </footer>

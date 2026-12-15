@@ -14,7 +14,7 @@ export default function NotFound() {
         <h1 style={{ fontSize: '2rem', margin: '8px 0 12px' }}>Page Not Found</h1>
         <p>
           The page you&apos;re looking for doesn&apos;t exist or may have been moved. Return to
-          Nexora Store&apos;s storefront to continue exploring.
+          Nexora Collective&apos;s storefront to continue exploring.
         </p>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
           <Link to="/" className="btn btn-primary">

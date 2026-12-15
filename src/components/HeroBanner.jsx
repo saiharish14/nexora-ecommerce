@@ -36,7 +36,7 @@ export default function HeroBanner() {
           <div className="hero-content">
             <div className="hero-tag">
               <Sparkles size={14} />
-              <span>Nexora 2.0 · Discover More. Shop Better.</span>
+              <span>Nexora Collective · Discover More. Shop Better.</span>
             </div>
 
             <h1 className="hero-title">

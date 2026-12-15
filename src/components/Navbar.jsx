@@ -58,7 +58,7 @@ export default function Navbar() {
   return (
     <>
       <div className="announcement-bar">
-        <span className="announcement-pill">Nexora 2.0</span>
+        <span className="announcement-pill">Nexora Collective</span>
         <span>
           Free express shipping on orders over $100 · Use code <strong>NEXORA15</strong> for 15% off
         </span>
@@ -80,8 +80,8 @@ export default function Navbar() {
             </button>
 
             <Link to="/" className="brand-logo" onClick={closeAll}>
-              <img src={nexoraLogo} alt="Nexora Store" className="brand-logo-img" />
-              <span>Nexora</span>
+              <img src={nexoraLogo} alt="Nexora Collective" className="brand-logo-img" />
+              <span>Nexora Collective</span>
             </Link>
           </div>
 
@@ -262,8 +262,8 @@ export default function Navbar() {
           <aside className="mobile-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="mobile-drawer-header">
               <Link to="/" className="brand-logo" onClick={closeAll}>
-                <img src={nexoraLogo} alt="Nexora Store" className="brand-logo-img" />
-                <span>Nexora</span>
+                <img src={nexoraLogo} alt="Nexora Collective" className="brand-logo-img" />
+                <span>Nexora Collective</span>
               </Link>
               <button
                 type="button"

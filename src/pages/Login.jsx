@@ -55,7 +55,7 @@ export default function Login() {
             <Lock size={12} />
             <span>Demo Authentication Flow</span>
           </span>
-          <h1 style={{ fontSize: '1.65rem', marginTop: 10 }}>Sign in to Nexora</h1>
+          <h1 style={{ fontSize: '1.65rem', marginTop: 10 }}>Sign in to Nexora Collective</h1>
           <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', marginTop: 4 }}>
             Access your saved addresses, checkout, and order tracking.
           </p>
@@ -174,7 +174,7 @@ export default function Login() {
         </form>
 
         <p style={{ textAlign: 'center', marginTop: 20, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-          New to Nexora?{' '}
+          New to Nexora Collective?{' '}
           <Link
             to="/register"
             state={location.state}

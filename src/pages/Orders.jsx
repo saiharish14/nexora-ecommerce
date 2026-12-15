@@ -19,7 +19,7 @@ const CANCEL_REASONS = [
   'Changed my mind',
   'Ordered wrong size or configuration',
   'Need to update delivery address',
-  'Found a different item on Nexora'
+  'Found a different item on Nexora Collective'
 ];
 
 const RETURN_REASONS = [

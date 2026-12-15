@@ -155,7 +155,7 @@ export function getSmartRecommendations({
     hasPersonalSignals,
     basisLabel: hasPersonalSignals
       ? `Personalized from ${signalParts.join(', ')} stored locally in your browser.`
-      : 'Curated top-rated picks across Nexora. Browse, search, or wishlist items to personalize.'
+      : 'Curated top-rated picks across Nexora Collective. Browse, search, or wishlist items to personalize.'
   };
 }
 
@@ -216,7 +216,7 @@ export function parseShoppingQuery(rawText, products = [], categories = [], prev
   if (/^(hi|hello|hey|help|what can you do)\b/i.test(lower)) {
     return {
       replyText:
-        'Hello! I am the Nexora Rule-Based Demo Assistant. Tell me what you are shopping for along with a budget, brand, or category — for example, "Apple laptops under $2000", "Coffee maker", or "Sneakers under $120".',
+        'Hello! I am the Nexora Collective Rule-Based Demo Assistant. Tell me what you are shopping for along with a budget, brand, or category — for example, "Apple laptops under $2000", "Coffee maker", or "Sneakers under $120".',
       matchedProducts: products.filter((p) => p.isFeatured && p.stock > 0).slice(0, 3),
       contextUsed: {},
       quickFollowUps: ['Show deals under $100', 'Kitchen appliances', 'Best rated electronics']

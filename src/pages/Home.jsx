@@ -34,7 +34,7 @@ const TESTIMONIALS = [
     role: 'Product Designer · Seattle',
     rating: 5,
     quote:
-      'Nexora feels effortlessly refined. My studio headphones and espresso machine arrived within two days with zero clutter.'
+      'Nexora Collective feels effortlessly refined. My studio headphones and espresso machine arrived within two days with zero clutter.'
   },
   {
     name: 'Rohan Kapoor',
@@ -142,7 +142,7 @@ export default function Home() {
     setSubscribed(true);
     setStoredJSON('nexora_newsletter_subscribed', true);
     setNewsletterEmail('');
-    showToast('Subscribed to Nexora insider drops!', 'success');
+    showToast('Subscribed to Nexora Collective insider drops!', 'success');
   };
 
   return (
@@ -615,7 +615,7 @@ export default function Home() {
           <div className="newsletter-box">
             <span className="badge badge-purple">
               <Mail size={13} />
-              <span>Nexora Insiders</span>
+              <span>Nexora Collective Insiders</span>
             </span>
             <h2 className="section-title" style={{ marginTop: 12 }}>
               Get Early Access to Drops &amp; Private Sales

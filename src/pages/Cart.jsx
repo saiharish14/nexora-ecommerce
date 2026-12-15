@@ -67,7 +67,7 @@ export default function Cart() {
           <div className="empty-state-icon">
             <ShoppingBag size={28} />
           </div>
-          <h3>Your Nexora Store cart is empty</h3>
+          <h3>Your Nexora Collective cart is empty</h3>
           <p>
             Looks like you haven&apos;t added anything yet. Explore our latest arrivals and
             curated collections.

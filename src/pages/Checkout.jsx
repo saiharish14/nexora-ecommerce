@@ -200,7 +200,7 @@ export default function Checkout() {
       <div style={{ marginBottom: 24 }}>
         <h1 className="section-title">Checkout</h1>
         <p className="section-subtitle">
-          Signed in as <strong>{user.fullName}</strong> ({user.email}) · Simulated Nexora demo
+          Signed in as <strong>{user.fullName}</strong> ({user.email}) · Simulated Nexora Collective demo
           checkout
         </p>
       </div>
